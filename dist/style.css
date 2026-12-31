@@ -113,3 +113,8 @@ dialog .previous:active,dialog .next:active{opacity:.7}
 dialog .previous{left:0}dialog .next{right:0}
 
 img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+
+@view-transition{navigation:auto}
+@media(prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
