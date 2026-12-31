@@ -1,27 +1,22 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
-async function checkMenu(page, width) {
-  const nav = page.locator('#navigation');
-  const picker = page.locator('.menu-toggle select');
-  assert.equal(await nav.isVisible(),width >= 768);
-  assert.equal(await picker.isVisible(),width < 768);
-  if (width >= 768) return;
-  assert.deepEqual(await picker.locator('option').allTextContents(),['Home','Stills','Contact']);
-  assert.equal(await picker.locator('option:checked').textContent(),
-    await nav.locator('[aria-current="page"]').textContent());
-  const rect = await picker.boundingBox();
-  assert(rect.width >= 44 && rect.height >= 44 && rect.x + rect.width <= width);
-  for (const colorScheme of ['dark','light']) {
-    await page.emulateMedia({colorScheme});
-    assert.equal(await picker.evaluate(el=>getComputedStyle(el).colorScheme),colorScheme);
-  }
-}
-
 async function checkTheme(page) {
+  const toggle = page.locator('.menu-toggle');
+  const menu = page.locator('#navigation');
   for (const [scheme,background] of [['dark','rgb(0, 0, 0)'],['light','rgb(250, 249, 247)']]) {
     await page.emulateMedia({colorScheme:scheme});
     assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),background);
+    if (await toggle.isVisible()) {
+      await toggle.click();
+      await menu.waitFor({state:'visible'});
+      const surface = await menu.evaluate(el=>getComputedStyle(el).backgroundColor);
+      assert.equal(surface,scheme==='dark'?'rgba(29, 28, 27, 0.93)':'rgba(255, 254, 252, 0.93)');
+      const current = menu.locator('[aria-current="page"]');
+      assert.equal(await current.evaluate(el=>getComputedStyle(el,'::after').width),'6px');
+      await page.keyboard.press('Escape');
+      await menu.waitFor({state:'hidden'});
+    }
     if (await page.locator('#prints').count()) {
       const light = await page.locator('main').evaluate(el=>getComputedStyle(el).backgroundImage);
       assert.equal(light.includes('radial-gradient'),scheme==='dark');
@@ -88,16 +83,14 @@ async function checkTrack(page, width, height) {
       });
       await page.goto('http://127.0.0.1:4321/index.html');
       await checkTheme(page);
-      await checkMenu(page,width);
-      if(width<768) await page.locator('.menu-toggle select').selectOption({label:'Stills'});
-      else await page.getByRole('link',{name:'Stills',exact:true}).click();
+      if(width<768) await page.locator('.menu-toggle').click();
+      await page.getByRole('link',{name:'Stills',exact:true}).click();
       await page.waitForSelector('.print[aria-pressed=true]');
       await page.evaluate(() => document.activeViewTransition?.finished);
       assert.equal(await page.locator('.print').count(),25);
       await page.waitForFunction(() => [...document.querySelectorAll('.print img')].every(img=>img.naturalWidth>0));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       await checkTheme(page);
-      await checkMenu(page,width);
       await checkTrack(page,width,height);
       await page.getByLabel('Previous still').click();
       assert.equal(await page.locator('output').textContent(),'25 / 25');
@@ -108,12 +101,11 @@ async function checkTrack(page, width, height) {
       assert.equal(await page.locator('.outgoing').count(),0);
       await page.getByLabel('Next still').click();
       await page.waitForFunction(()=>document.querySelector('.print[aria-pressed=true]').getBoundingClientRect().width>innerWidth*.27);
-      if(width<768) await page.locator('.menu-toggle select').selectOption({label:'Contact'});
-      else await page.getByRole('link',{name:'Contact',exact:true}).click();
+      if(width<768) await page.locator('.menu-toggle').click();
+      await page.getByRole('link',{name:'Contact',exact:true}).click();
       await page.waitForSelector('.contact-page');
       await page.evaluate(() => document.activeViewTransition?.finished);
       await checkTheme(page);
-      await checkMenu(page,width);
       if (width===390) {
         for (const path of ['film-01','film-02','photography']) {
           await page.goto('http://127.0.0.1:4321/'+path+'.html');

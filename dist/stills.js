@@ -4,6 +4,7 @@
   const [prev, next] = document.querySelectorAll('.transport button');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const dark = matchMedia('(prefers-color-scheme: dark)');
+  const menu = document.querySelector('#navigation');
   const number = n => String(n).padStart(2, '0');
   const series = (prefix, count, title) => Array.from({length: count}, (_, i) =>
     ({file: prefix + number(i + 1) + '.jpg', label: title + ' · ' + number(i + 1)}));
@@ -146,8 +147,7 @@
   prev.onclick = () => step(-1);
   next.onclick = () => step(1);
   document.addEventListener('keydown', e => {
-    if (e.target instanceof HTMLSelectElement) return;
-    if (e.key === 'Escape') select(-1);
+    if (e.key === 'Escape' && !menu.classList.contains('open')) select(-1);
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
     step(e.key === 'ArrowRight' ? 1 : -1);
