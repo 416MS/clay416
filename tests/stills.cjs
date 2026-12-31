@@ -9,6 +9,10 @@ async function checkTheme(page) {
       const light = await page.locator('main').evaluate(el=>getComputedStyle(el).backgroundImage);
       assert.equal(light.includes('radial-gradient'),scheme==='dark');
       assert.equal(await page.locator('.paper img').first().evaluate(el=>getComputedStyle(el).filter),'none');
+      const back = page.locator('.print.reverse').first();
+      assert.equal(await back.locator('.back').isVisible(),true);
+      assert.equal(await back.locator('.paper').isVisible(),false);
+      assert.notEqual(await back.locator('.back').evaluate(el=>getComputedStyle(el).maskImage),'none');
     }
     for (const dialog of await page.locator('dialog').all())
       assert.equal(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),background);

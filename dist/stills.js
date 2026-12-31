@@ -45,7 +45,7 @@
     button.className = 'print';
     button.setAttribute('aria-label', label);
     button.setAttribute('aria-pressed','false');
-    button.innerHTML = '<span class="paper"><span class="exposure"><span class="image-well"><img draggable="false" alt=""></span></span></span><span class="back"></span>';
+    button.innerHTML = '<span class="paper"><span class="exposure"><span class="image-well"><img draggable="false" alt=""></span></span></span><span class="back" aria-hidden="true"></span>';
     const img = button.querySelector('img');
     img.src = 'stills-small/' + file;
     button.addEventListener('click', event => {
@@ -182,12 +182,19 @@
       const dx = x*w/100*r+heroX*k;
       const dy = y*h/100*r+heroY*k-4*k*r*paper*.13;
       const scale = width/paper*(1+.08*card.lift)*r+k;
-      if (dark.matches) button.style.setProperty('--light-x',Math.round(50+(50-x)*r-turn*r*.35-yaw*k*2)+'%');
+      // Project one flat sheet, switching faces as it turns edge-on.
+      const angle = turn*r+yaw*k;
+      const reverse = Math.abs(angle)>90;
+      button.classList.toggle('reverse',reverse);
+      const edge = 1.15/scale;
+      button.style.setProperty('--edge-y',Math.round(edge)+'px');
+      button.style.setProperty('--edge-x',Math.round(edge/Math.max(.1,Math.abs(Math.cos(angle*Math.PI/180))))+'px');
+      if (dark.matches) button.style.setProperty('--light-x',Math.round(reverse ? 100-x : 50+(50-x)*r-turn*r*.35-yaw*k*2)+'%');
       button.style.setProperty('--lift',(-42*card.lift*r)+'%');
       button.style.zIndex = i === selected ? 100 : k > .04 ? 80 : Math.round(1+2*t);
       button.style.transform = 'translate3d('+dx+'px,'+dy+'px,0) translate(-50%,-50%) scale('+scale+') '+
         'perspective(1600px) rotateZ('+(roll*r-12*k*r)+'deg) skewX('+shear*r+'deg) '+
-        'rotateX('+(pitch*k-10*r)+'deg) rotateY('+(turn*r+yaw*k)+'deg)';
+        'rotateX('+(pitch*k-10*r)+'deg) rotateY('+(reverse ? angle-Math.sign(angle)*180 : angle)+'deg)';
       if (k === 0 && !img.getAttribute('src').startsWith('stills-small/')) img.src = 'stills-small/'+stills[i].file;
     });
   }
