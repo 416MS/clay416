@@ -3,6 +3,7 @@
   const counter = document.querySelector('.transport output');
   const [prev, next] = document.querySelectorAll('.transport button');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const dark = matchMedia('(prefers-color-scheme: dark)');
   const menu = document.querySelector('#navigation');
   const number = n => String(n).padStart(2, '0');
   const series = (prefix, count, title) => Array.from({length: count}, (_, i) =>
@@ -66,6 +67,7 @@
   const anchor = 18;
   let offset = anchor, target = anchor, tiltX = 0, tiltY = 0, pitch = 0, yaw = 0;
   let scrubbing = false, wheelEnd, fullTimer;
+  let outgoing;
   let frame, last = 0;
   function wake() {
     if (!frame) frame = requestAnimationFrame(render);
@@ -88,11 +90,23 @@
       // Take the shortest route to the same slot, including across 25 → 01.
       const slot = anchor - (index < 0 ? current : index);
       target = slot + Math.round((offset-slot)/cards.length)*cards.length;
-    } else if (selected >= 0) {
-      // Keep the large print in place while scrubbing instead of launching a stack of prints.
+    }
+    const fast = outgoing?.isConnected;
+    outgoing?.remove();
+    if (selected >= 0 && index >= 0 && selected !== index) {
+      // Keep the paper in place and dissolve only the image inside it.
       cards[index].open = cards[selected].open;
       cards[selected].open = 0;
-      if (!reduced.matches) cards[index].img.animate([{opacity:.76},{opacity:1}],{duration:155});
+      if (!reduced.matches) {
+        const previous = cards[selected].img.cloneNode();
+        previous.className = 'outgoing';
+        cards[index].img.after(previous);
+        outgoing = previous;
+        previous.animate([{opacity:1},{opacity:0}],{
+          duration:fromTrack ? (fast ? 120 : 240) : 380,
+          easing:'cubic-bezier(.32,0,.18,1)',fill:'forwards'
+        }).onfinish = () => previous.remove();
+      }
     }
     selected = index;
     clearTimeout(fullTimer);
@@ -156,6 +170,7 @@
       const dx = x*w/100*r+heroX*k;
       const dy = y*h/100*r+heroY*k-4*k*r*paper*.13;
       const scale = width/paper*(1+.08*card.lift)*r+k;
+      if (dark.matches) button.style.setProperty('--light-x',(50+(50-x)*r-turn*r*.35-yaw*k*2)+'%');
       button.style.setProperty('--lift',(-42*card.lift*r)+'%');
       button.style.zIndex = i === selected ? 100 : k > .04 ? 80 : Math.round(1+2*t);
       button.style.transform = 'translate3d('+dx+'px,'+dy+'px,0) translate(-50%,-50%) scale('+scale+') '+
@@ -216,6 +231,7 @@
   });
   stage.addEventListener('pointercancel', () => { drag = null; snap(); });
   window.addEventListener('resize',resize);
+  dark.addEventListener('change',wake);
   resize();
   select(0);
 })();

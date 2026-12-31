@@ -5,6 +5,11 @@ async function checkTheme(page) {
   for (const [scheme,background] of [['dark','rgb(0, 0, 0)'],['light','rgb(250, 249, 247)']]) {
     await page.emulateMedia({colorScheme:scheme});
     assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),background);
+    if (await page.locator('#prints').count()) {
+      const light = await page.locator('main').evaluate(el=>getComputedStyle(el).backgroundImage);
+      assert.equal(light.includes('radial-gradient'),scheme==='dark');
+      assert.equal(await page.locator('.paper img').first().evaluate(el=>getComputedStyle(el).filter),'none');
+    }
     for (const dialog of await page.locator('dialog').all())
       assert.equal(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),background);
   }
@@ -26,10 +31,15 @@ async function checkTrack(page, width, height) {
     await waitForFrame(n);
   }
   await page.mouse.up();
+  const motion = await page.evaluate(()=>matchMedia('(prefers-reduced-motion: no-preference)').matches);
+  const dissolve = page.locator('.print[aria-pressed=true] .outgoing');
   await page.mouse.wheel(0,-85);
   await waitForFrame(24);
+  if (motion) await dissolve.waitFor({state:'attached',timeout:1000});
+  else assert.equal(await dissolve.count(),0);
   await page.mouse.wheel(0,85);
   await waitForFrame(0);
+  await page.locator('.outgoing').waitFor({state:'detached',timeout:1000});
   await page.waitForFunction(()=>{
     const image = document.querySelector('.print[aria-pressed=true] img');
     return image.complete && image.naturalWidth>0 && new URL(image.src).pathname==='/film-02-still-01.jpg';
