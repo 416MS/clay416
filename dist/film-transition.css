@@ -1,4 +1,5 @@
 @view-transition{navigation:auto}
+.home-work .photo:not(:focus-within) .film-cover{view-transition-name:none}
 :root{--work-ratio:9 / 8;--film-ease:cubic-bezier(.22,.61,.36,1)}
 .film-cover{display:block;position:relative;overflow:hidden;aspect-ratio:4/3;width:100%;background:#000;view-transition-name:film-cover}
 .film-play{display:none}
