@@ -19,10 +19,9 @@ async function checkMenu(page, width) {
     assert.equal(await menu.locator('[aria-current="page"]').count(),1);
     const scales = await page.locator('#menu-lens feDisplacementMap').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('scale')));
     assert.equal(new Set(scales).size,3);
-    for (const layer of ['::before','::after']) {
-      const filter = await menu.evaluate((el,layer)=>getComputedStyle(el,layer).backdropFilter,layer);
-      assert(!filter.includes('blur('));
-    }
+    const glass = await menu.evaluate(el=>getComputedStyle(el,'::before').backdropFilter);
+    assert(glass.includes('#menu-lens') && !glass.includes('blur('));
+    assert.equal(await menu.evaluate(el=>getComputedStyle(el,'::after').content),'none');
     for (const link of await menu.locator('a').all()) {
       assert((await link.boundingBox()).height >= 44);
       assert.equal(await link.evaluate(el=>getComputedStyle(el).color),

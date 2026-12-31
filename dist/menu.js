@@ -17,7 +17,7 @@ function addMenuLens() {
       const dx = Math.sign(u) * Math.max(0, Math.abs(u) - w / 2 + radius);
       const dy = Math.sign(v) * Math.max(0, Math.abs(v) - h / 2 + radius);
       const r = Math.hypot(dx, dy);
-      const bend = Math.max(0, 1 - (radius - r) / 14) ** 2 / (r || 1);
+      const bend = Math.max(0, 1 - (radius - r) / 12) ** 2 / (r || 1);
       const i = 4 * (y * map.width + x);
       pixels.data[i] = 127.5 - 127.5 * dx * bend;
       pixels.data[i + 1] = 127.5 - 127.5 * dy * bend;
@@ -26,7 +26,7 @@ function addMenuLens() {
   }
   ctx.putImageData(pixels, 0, 0);
   // Only the rim has nonzero displacement. Split wavelengths there, then recombine.
-  const channels = [36, 42, 48].map((scale, i) => `
+  const channels = [38, 40, 42].map((scale, i) => `
     <feDisplacementMap in="SourceGraphic" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/>
     <feColorMatrix values="${i===0?1:0} 0 0 0 0  0 ${i===1?1:0} 0 0 0  0 0 ${i===2?1:0} 0 0  0 0 0 1 0" result="channel${i}"/>
   `).join('');
