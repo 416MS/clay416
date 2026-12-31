@@ -86,8 +86,3 @@ document.querySelector('.previous').addEventListener('click',()=>show(current-1)
 document.querySelector('.next').addEventListener('click',()=>show(current+1));
 viewer.addEventListener('close',()=>document.body.classList.remove('viewing'));
 viewer.addEventListener('keydown',event=>{if(event.key==='ArrowLeft')show(current-1);if(event.key==='ArrowRight')show(current+1)});
-
-const toggle=document.querySelector('.menu-toggle');const navigation=document.querySelector('#navigation');
-function closeMenu(){toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open menu');navigation.classList.remove('open')}
-toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close menu':'Open menu');navigation.classList.toggle('open',open)});
-navigation.querySelectorAll('a').forEach(a=>a.addEventListener('click',closeMenu));document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});

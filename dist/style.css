@@ -88,16 +88,59 @@
 @media(max-width:767px){.contact-page .contact-main{width:84vw;padding:4.2rem 0 1rem}.contact-feature{grid-template-columns:1fr 1fr;grid-template-rows:auto;gap:28px 14px;min-height:0}.contact-portrait{grid-column:2;grid-row:1;aspect-ratio:4/5}.contact-identity{grid-column:1;grid-row:1;justify-self:start;align-self:center;padding:0;font-size:8px}.contact-identity .contact-role{font-size:12px}.contact-identity a{margin-top:52px;overflow-wrap:anywhere}.contact-identity .contact-location{margin-top:18px}.contact-page footer{padding-bottom:35px}}
 
 @media(max-width:767px){
+.menu-toggle{top:17px;right:calc(6vw - 6px);width:44px;height:44px;padding:13px}
+.menu-toggle span{transition-duration:.24s}
 .site-header #navigation{
-position:fixed;top:68px;left:auto;right:6vw;width:142px;
-display:flex;flex-direction:column;align-items:stretch;gap:2px;
-padding:0;border:0;border-radius:0;
-background:var(--surface);box-shadow:none;
-font-size:14px;text-align:right;visibility:hidden;opacity:0;pointer-events:none;transform:translateY(-10px);clip-path:inset(0 0 100% 0);transition:opacity .4s ease,transform .6s cubic-bezier(.22,1,.36,1),clip-path .6s cubic-bezier(.22,1,.36,1),visibility 0s .6s}
-.site-header #navigation.open{visibility:visible;opacity:1;pointer-events:auto;transform:translateY(0);clip-path:inset(0);transition-delay:0s}
-.site-header #navigation a{opacity:0;transform:translateY(-6px);transition:opacity .35s ease,transform .5s cubic-bezier(.22,1,.36,1)}
-.site-header #navigation.open a{opacity:1;transform:translateY(0);transition-delay:.08s}
-.site-header #navigation.open a:nth-child(2){transition-delay:.13s}
+  --tint:rgba(255,255,255,.47);--shadow:#291e1529;--rim:#fff;
+  position:fixed;top:62px;left:auto;right:calc(6vw - 10px);width:184px;
+  display:flex;flex-direction:column;gap:0;padding:8px;font-size:17px;
+  color:var(--ink);border:0;border-radius:30px;background:none;
+  box-shadow:0 9px 26px var(--shadow),0 2px 5px var(--shadow);
+  visibility:hidden;opacity:0;pointer-events:none;transform:translateY(-18px) scale(.32,.26);transform-origin:calc(100% - 26px) top;
+  transition:opacity .14s ease,transform .2s ease,visibility 0s .2s;
+}
+.site-header #navigation.open{
+  visibility:visible;opacity:1;pointer-events:auto;transform:none;transition-delay:0s;
+  transition-duration:.16s,.43s,0s;transition-timing-function:ease,cubic-bezier(.18,.96,.27,1.12),ease;
+}
+.site-header #navigation::before,.site-header #navigation::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+}
+.site-header #navigation::before{
+  z-index:-2;
+  background:linear-gradient(145deg,#fff3,transparent 23% 75%,#fff2);
+  -webkit-backdrop-filter:blur(1px) saturate(155%);
+  backdrop-filter:var(--lens,blur(1px)) saturate(155%) blur(.8px);
+  box-shadow:inset 1px 1.5px 1px var(--rim),inset -1px -1px 1px #ffffff99,inset 0 0 6px #fff6;
+}
+.site-header #navigation::after{
+  z-index:-1;
+  background:var(--tint);
+  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 184 160'%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='3'/%3E%3C/filter%3E%3Crect x='6' y='6' width='172' height='148' rx='24' filter='url(%23b)'/%3E%3C/svg%3E") center/100% 100%;
+}
+.site-header #navigation a{
+  display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 16px;
+  border-radius:24px;text-decoration:none;transform:none;outline-offset:-2px;transition:background-color .15s ease;
+}
+.site-header #navigation a[aria-current]::after{
+  content:"";width:6px;height:12px;border:solid var(--red);border-width:0 2px 2px 0;
+  transform:translate(-1px,-2px) rotate(45deg);border-radius:1px;
+}
+@media(prefers-color-scheme:dark){
+  .site-header #navigation{--tint:rgba(18,18,20,.63);--shadow:#0006;--rim:#ffffff96}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .site-header #navigation{background:var(--surface)}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .site-header #navigation{background:var(--surface)}
+  .site-header #navigation::before,.site-header #navigation::after{content:none}
+}
+@media(hover:hover){
+  .site-header #navigation a:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+}
+.site-header #navigation a:active{background:color-mix(in srgb,currentColor 14%,transparent)}
 }
 
 @media(max-width:767px) and (prefers-reduced-motion:no-preference){

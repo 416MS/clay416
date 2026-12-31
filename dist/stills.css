@@ -100,8 +100,6 @@
 }
 @media(max-width:767px){
   .stills-page .site-header{height:78px}
-  .stills-page .site-header #navigation{padding:5px 12px;right:calc(6vw - 12px)}
-  .stills-page .site-header #navigation a{min-height:40px}
 }
 @media(orientation:portrait){
   .transport{left:50%;bottom:max(1%,env(safe-area-inset-bottom))}

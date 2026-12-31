@@ -1,6 +1,34 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
+async function checkMenu(page, width) {
+  const menu = page.locator('#navigation');
+  const toggle = page.locator('.menu-toggle');
+  assert.equal(await toggle.isVisible(),width < 768);
+  if (width >= 768) {
+    assert.equal(await menu.evaluate(el=>getComputedStyle(el).flexDirection),'row');
+    return;
+  }
+  for (const colorScheme of ['dark','light']) {
+    await page.emulateMedia({colorScheme});
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    await menu.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+    const rect = await menu.boundingBox();
+    assert(rect.x >= 0 && rect.x + rect.width <= width);
+    assert.equal(await menu.locator('[aria-current="page"]').count(),1);
+    assert.equal(await page.locator('#menu-lens feDisplacementMap').count(),1);
+    for (const link of await menu.locator('a').all()) {
+      assert((await link.boundingBox()).height >= 44);
+      assert.equal(await link.evaluate(el=>getComputedStyle(el).color),
+        colorScheme==='dark'?'rgb(255, 255, 255)':'rgb(36, 35, 34)');
+    }
+    await page.keyboard.press('Escape');
+    await menu.waitFor({state:'hidden'});
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  }
+}
+
 async function checkTheme(page) {
   for (const [scheme,background] of [['dark','rgb(0, 0, 0)'],['light','rgb(250, 249, 247)']]) {
     await page.emulateMedia({colorScheme:scheme});
@@ -71,6 +99,7 @@ async function checkTrack(page, width, height) {
       });
       await page.goto('http://127.0.0.1:4321/index.html');
       await checkTheme(page);
+      await checkMenu(page,width);
       if(width<768) await page.locator('.menu-toggle').click();
       await page.getByRole('link',{name:'Stills',exact:true}).click();
       await page.waitForSelector('.print[aria-pressed=true]');
@@ -79,6 +108,7 @@ async function checkTrack(page, width, height) {
       await page.waitForFunction(() => [...document.querySelectorAll('.print img')].every(img=>img.naturalWidth>0));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       await checkTheme(page);
+      await checkMenu(page,width);
       await checkTrack(page,width,height);
       await page.getByLabel('Previous still').click();
       assert.equal(await page.locator('output').textContent(),'25 / 25');
@@ -94,6 +124,7 @@ async function checkTrack(page, width, height) {
       await page.waitForSelector('.contact-page');
       await page.evaluate(() => document.activeViewTransition?.finished);
       await checkTheme(page);
+      await checkMenu(page,width);
       if (width===390) {
         for (const path of ['film-01','film-02','photography']) {
           await page.goto('http://127.0.0.1:4321/'+path+'.html');
