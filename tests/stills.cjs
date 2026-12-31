@@ -30,7 +30,10 @@ async function checkTrack(page, width, height) {
   await waitForFrame(24);
   await page.mouse.wheel(0,85);
   await waitForFrame(0);
-  await page.waitForFunction(()=>document.querySelector('.print[aria-pressed=true] img').getAttribute('src')==='film-02-still-01.jpg');
+  await page.waitForFunction(()=>{
+    const image = document.querySelector('.print[aria-pressed=true] img');
+    return image.complete && image.naturalWidth>0 && new URL(image.src).pathname==='/film-02-still-01.jpg';
+  });
 }
 
 (async () => {
