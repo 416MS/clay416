@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({channel:'chrome'});
   try {
     for (const [width,height] of [[320,568],[390,844],[430,932],[844,390],[1440,900]]) {
       const page = await browser.newPage({viewport:{width,height}, reducedMotion:width===320?'reduce':'no-preference'});

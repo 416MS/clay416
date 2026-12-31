@@ -130,11 +130,12 @@
       const [,x,y,size,turn,shear,roll] = pose(t);
       card.open = ease(card.open,i === selected ? 1 : 0,145);
       card.lift = ease(card.lift,i === hover && !drag && i !== selected ? 1 : 0,90);
-      const k = card.open, r = 1-k;
+      const k = card.open*card.open*(3-2*card.open), r = 1-k;
       const width = Math.min(size*w/100,h*(portrait ? .17 : .28));
       const dx = x*w/100*r+heroX*k;
-      const dy = (y*h/100-card.lift*width*.48)*r+heroY*k-4*k*r*paper*.13;
+      const dy = y*h/100*r+heroY*k-4*k*r*paper*.13;
       const scale = width/paper*(1+.08*card.lift)*r+k;
+      button.style.setProperty('--lift',(-42*card.lift*r)+'%');
       button.style.zIndex = i === selected ? 100 : k > .04 ? 80 : Math.round(1+2*t);
       button.style.transform = 'translate3d('+dx+'px,'+dy+'px,0) translate(-50%,-50%) scale('+scale+') '+
         'perspective(1600px) rotateZ('+(roll*r-12*k*r)+'deg) skewX('+shear*r+'deg) '+
