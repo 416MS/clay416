@@ -42,10 +42,10 @@
 
   const cards = stills.map(({file,label}, i) => {
     const button = document.createElement('button');
-    button.className = file.startsWith('film-02') ? 'print temple' : 'print';
+    button.className = 'print';
     button.setAttribute('aria-label', label);
     button.setAttribute('aria-pressed','false');
-    button.innerHTML = '<span class="paper"><img draggable="false" alt=""></span><span class="back"></span>';
+    button.innerHTML = '<span class="paper"><span class="exposure"><span class="image-well"><img draggable="false" alt=""></span></span></span><span class="back"></span>';
     const img = button.querySelector('img');
     img.src = 'stills-small/' + file;
     button.addEventListener('click', event => {
@@ -59,7 +59,7 @@
       if (hover === i) { hover = -1; wake(); }
     });
     stage.append(button);
-    return {button, img, lift:0, open:0};
+    return {button, img, face:button.querySelector('.paper'), lift:0, open:0};
   });
 
   let w, h, portrait, paper, heroX, heroY;
@@ -67,7 +67,6 @@
   const anchor = 18;
   let offset = anchor, target = anchor, tiltX = 0, tiltY = 0, pitch = 0, yaw = 0;
   let scrubbing = false, wheelEnd, fullTimer;
-  let outgoing;
   let frame, last = 0;
   function wake() {
     if (!frame) frame = requestAnimationFrame(render);
@@ -83,6 +82,29 @@
     wake();
   }
 
+  function dissolve(from, to, fromTrack) {
+    const fading = from.face.querySelectorAll('.outgoing');
+    const previous = from.face.firstElementChild;
+    const thumbnail = previous.cloneNode(true);
+    from.img = thumbnail.querySelector('img');
+    from.face.prepend(thumbnail);
+    previous.classList.add('outgoing');
+    // Carry unfinished fades across fast swipes in their original stacking order.
+    to.face.append(previous, ...fading);
+    for (const layer of fading) {
+      for (const fade of layer.getAnimations()) fade.playbackRate = 2;
+    }
+    const duration = fromTrack ? (fading.length ? 210 : 420) : 680;
+    previous.animate([{opacity:1},{opacity:0}],{
+      duration, easing:'cubic-bezier(.37,.06,.23,1)',fill:'forwards'
+    }).onfinish = () => previous.remove();
+    if (!fromTrack) {
+      to.img.animate([{transform:'scale(1.028)'},{transform:'scale(1)'}],{
+        duration:1050, easing:'cubic-bezier(.18,.65,.22,1)'
+      });
+    }
+  }
+
   function select(index, fromTrack = false) {
     if (!fromTrack) {
       clearTimeout(wheelEnd);
@@ -91,22 +113,12 @@
       const slot = anchor - (index < 0 ? current : index);
       target = slot + Math.round((offset-slot)/cards.length)*cards.length;
     }
-    const fast = outgoing?.isConnected;
-    outgoing?.remove();
     if (selected >= 0 && index >= 0 && selected !== index) {
-      // Keep the paper in place and dissolve only the image inside it.
       cards[index].open = cards[selected].open;
       cards[selected].open = 0;
-      if (!reduced.matches) {
-        const previous = cards[selected].img.cloneNode();
-        previous.className = 'outgoing';
-        cards[index].img.after(previous);
-        outgoing = previous;
-        previous.animate([{opacity:1},{opacity:0}],{
-          duration:fromTrack ? (fast ? 120 : 240) : 380,
-          easing:'cubic-bezier(.32,0,.18,1)',fill:'forwards'
-        }).onfinish = () => previous.remove();
-      }
+      if (!reduced.matches) dissolve(cards[selected],cards[index],fromTrack);
+    } else if (index < 0) {
+      stage.querySelectorAll('.outgoing').forEach(layer=>layer.remove());
     }
     selected = index;
     clearTimeout(fullTimer);
@@ -114,10 +126,10 @@
       current = index;
       fullTimer = setTimeout(() => {
         const full = new Image();
-        full.onload = () => {
-          if (selected === index) cards[index].img.src = full.src;
-        };
         full.src = stills[index].file;
+        full.decode().then(() => {
+          if (selected === index) cards[index].img.src = full.src;
+        }).catch(() => {}); // Keep the preview if the full image is unavailable.
       }, fromTrack ? 120 : 0);
     }
     cards.forEach(({button},i) => {
@@ -170,7 +182,7 @@
       const dx = x*w/100*r+heroX*k;
       const dy = y*h/100*r+heroY*k-4*k*r*paper*.13;
       const scale = width/paper*(1+.08*card.lift)*r+k;
-      if (dark.matches) button.style.setProperty('--light-x',(50+(50-x)*r-turn*r*.35-yaw*k*2)+'%');
+      if (dark.matches) button.style.setProperty('--light-x',Math.round(50+(50-x)*r-turn*r*.35-yaw*k*2)+'%');
       button.style.setProperty('--lift',(-42*card.lift*r)+'%');
       button.style.zIndex = i === selected ? 100 : k > .04 ? 80 : Math.round(1+2*t);
       button.style.transform = 'translate3d('+dx+'px,'+dy+'px,0) translate(-50%,-50%) scale('+scale+') '+

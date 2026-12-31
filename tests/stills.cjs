@@ -32,14 +32,19 @@ async function checkTrack(page, width, height) {
   }
   await page.mouse.up();
   const motion = await page.evaluate(()=>matchMedia('(prefers-reduced-motion: no-preference)').matches);
-  const dissolve = page.locator('.print[aria-pressed=true] .outgoing');
+  const hero = page.locator('.print[aria-pressed=true]');
+  const dissolve = hero.locator('.outgoing');
+  const ratio = () => hero.evaluate(print=>print.offsetHeight/print.offsetWidth);
+  const initialRatio = await ratio();
   await page.mouse.wheel(0,-85);
   await waitForFrame(24);
-  if (motion) await dissolve.waitFor({state:'attached',timeout:1000});
+  assert.equal(await ratio(),initialRatio);
+  if (motion) await dissolve.first().waitFor({state:'attached',timeout:1000});
   else assert.equal(await dissolve.count(),0);
   await page.mouse.wheel(0,85);
   await waitForFrame(0);
-  await page.locator('.outgoing').waitFor({state:'detached',timeout:1000});
+  await page.waitForFunction(()=>!document.querySelector('.outgoing'),null,{timeout:1500});
+  assert.equal(await page.locator('.print img').count(),25);
   await page.waitForFunction(()=>{
     const image = document.querySelector('.print[aria-pressed=true] img');
     return image.complete && image.naturalWidth>0 && new URL(image.src).pathname==='/film-02-still-01.jpg';
@@ -77,6 +82,7 @@ async function checkTrack(page, width, height) {
       assert.equal(await page.locator('output').textContent(),'01 / 25');
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('.print[aria-pressed=true]').count(),0);
+      assert.equal(await page.locator('.outgoing').count(),0);
       await page.getByLabel('Next still').click();
       await page.waitForFunction(()=>document.querySelector('.print[aria-pressed=true]').getBoundingClientRect().width>innerWidth*.27);
       if(width<768) await page.locator('.menu-toggle').click();
