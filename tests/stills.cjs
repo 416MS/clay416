@@ -21,6 +21,8 @@ async function checkTheme(page) {
       const light = await page.locator('main').evaluate(el=>getComputedStyle(el).backgroundImage);
       assert.equal(light.includes('radial-gradient'),scheme==='dark');
       assert.equal(await page.locator('.paper img').first().evaluate(el=>getComputedStyle(el).filter),'none');
+      const reflection = page.locator('.print[aria-pressed=true] .reflection');
+      assert.equal(await reflection.isVisible(),scheme==='dark');
       const back = page.locator('.print.reverse').first();
       assert.equal(await back.locator('.back').isVisible(),true);
       assert.equal(await back.locator('.paper').isVisible(),false);
@@ -29,6 +31,27 @@ async function checkTheme(page) {
     for (const dialog of await page.locator('dialog').all())
       assert.equal(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),background);
   }
+}
+
+async function checkSwipe(page) {
+  await page.emulateMedia({colorScheme:'dark'});
+  const client = await page.context().newCDPSession(page);
+  const touch = (type,x) => client.send('Input.dispatchTouchEvent',{
+    type,touchPoints:x ? [{x,y:610}] : []
+  });
+  const reflection = page.locator('.print').nth(3).locator('.reflection');
+  const light = () => reflection.evaluate(el=>[el.style.transform,el.style.opacity]);
+  await page.waitForFunction(()=>document.querySelector('.reflection').style.opacity);
+  const before = await light();
+  await touch('touchStart',340);
+  for (let x=320;x>=120;x-=20) {
+    await touch('touchMove',x);
+    assert(await page.locator('.outgoing').count() <= 1);
+  }
+  await page.waitForFunction(()=>document.querySelector('output').textContent==='06 / 25');
+  assert.notDeepEqual(await light(),before);
+  await touch('touchEnd');
+  await page.waitForFunction(()=>!document.querySelector('.outgoing'));
 }
 
 async function checkTrack(page, width, height) {
@@ -71,7 +94,7 @@ async function checkTrack(page, width, height) {
   const browser = await chromium.launch({channel:'chrome'});
   try {
     for (const [width,height] of [[320,568],[390,844],[430,932],[844,390],[1440,900]]) {
-      const page = await browser.newPage({viewport:{width,height}, reducedMotion:width===320?'reduce':'no-preference'});
+      const page = await browser.newPage({viewport:{width,height}, hasTouch:width===390, reducedMotion:width===320?'reduce':'no-preference'});
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       // Exercise the gallery offline using its own preview copies.
@@ -91,6 +114,11 @@ async function checkTrack(page, width, height) {
       await page.waitForFunction(() => [...document.querySelectorAll('.print img')].every(img=>img.naturalWidth>0));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       await checkTheme(page);
+      if (width===390) {
+        await checkSwipe(page);
+        await page.reload();
+        await page.waitForSelector('.print[aria-pressed=true]');
+      }
       await checkTrack(page,width,height);
       await page.getByLabel('Previous still').click();
       assert.equal(await page.locator('output').textContent(),'25 / 25');

@@ -41,6 +41,10 @@
 }
 .print img{display:block;width:100%;height:auto;pointer-events:none}
 .print.reverse .paper,.print:not(.reverse) .back{visibility:hidden}
+@media(pointer:coarse){
+  .print{--edge-x:3px;--edge-y:3px}
+}
+.print .reflection{display:none}
 /* Feather the projected cut edges, leaving the image pixels untouched. */
 .print[aria-pressed=false] :is(.paper,.image-well,.back){
   mask-image:linear-gradient(90deg,transparent,black var(--edge-x),black calc(100% - var(--edge-x)),transparent),
@@ -55,7 +59,7 @@
 .print .back::before{
   content:'';position:absolute;inset:4.5% 0 11%;
   mask-image:linear-gradient(transparent,black var(--edge-y),black calc(100% - var(--edge-y)),transparent);
-  background:radial-gradient(ellipse 110% 90% at var(--light-x,30%) 112%,#fff0cd14,transparent),
+  background:radial-gradient(ellipse 110% 90% at 30% 112%,#fff0cd14,transparent),
     linear-gradient(125deg,#161719bf,#252527bd 44%,#131416cf),var(--grain),#202122;
   box-shadow:inset 0 2px 5px #0009,0 1px #fff6;
 }
@@ -84,8 +88,13 @@
   .print .paper,.print .back,.print[aria-pressed=true] .paper{
     box-shadow:0 1px #494640,0 -2px 5px #0005,0 -12px 26px -5px #0008;
   }
+  .print .back{overflow:hidden}
+  .print .reflection{
+    display:block;position:absolute;inset:54% 0 0;pointer-events:none;z-index:1;
+    background:radial-gradient(ellipse 49% 10% at 50% 100%,#ffdf9fd9,transparent),
+      radial-gradient(ellipse 50% 94% at 50% 108%,#ffb85a99,transparent);
+  }
   .print .paper::after{
-    background:radial-gradient(ellipse 70% 21% at var(--light-x,50%) 105%,#f3dfc332,transparent);
     box-shadow:inset 0 -1px #f0e7dc50,inset 1px 0 #fff2,inset 0 1px #fff1;
   }
   .print[aria-pressed=true] .paper{--stock:linear-gradient(135deg,#b2b2ad,#bbb9b2 52%,#b5b0a6)}

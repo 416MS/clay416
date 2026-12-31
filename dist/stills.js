@@ -4,6 +4,7 @@
   const [prev, next] = document.querySelectorAll('.transport button');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const dark = matchMedia('(prefers-color-scheme: dark)');
+  const coarse = matchMedia('(pointer: coarse)');
   const menu = document.querySelector('#navigation');
   const number = n => String(n).padStart(2, '0');
   const series = (prefix, count, title) => Array.from({length: count}, (_, i) =>
@@ -46,6 +47,9 @@
     button.setAttribute('aria-label', label);
     button.setAttribute('aria-pressed','false');
     button.innerHTML = '<span class="paper"><span class="exposure"><span class="image-well"><img draggable="false" alt=""></span></span></span><span class="back" aria-hidden="true"></span>';
+    const light = document.createElement('span');
+    light.className = 'reflection';
+    button.querySelector('.paper').append(light);
     const img = button.querySelector('img');
     img.src = 'stills-small/' + file;
     button.addEventListener('click', event => {
@@ -59,7 +63,7 @@
       if (hover === i) { hover = -1; wake(); }
     });
     stage.append(button);
-    return {button, img, face:button.querySelector('.paper'), lift:0, open:0};
+    return {button, img, light, back:button.querySelector('.back'), face:button.querySelector('.paper'), lift:0, open:0};
   });
 
   let w, h, portrait, paper, heroX, heroY;
@@ -83,6 +87,8 @@
   }
 
   function dissolve(from, to, fromTrack) {
+    const touch = fromTrack && drag?.touch;
+    if (touch) from.face.querySelectorAll('.outgoing').forEach(layer=>layer.remove());
     const fading = from.face.querySelectorAll('.outgoing');
     const previous = from.face.firstElementChild;
     const thumbnail = previous.cloneNode(true);
@@ -94,7 +100,7 @@
     for (const layer of fading) {
       for (const fade of layer.getAnimations()) fade.playbackRate = 2;
     }
-    const duration = fromTrack ? (fading.length ? 210 : 420) : 680;
+    const duration = touch ? 110 : fromTrack ? (fading.length ? 210 : 420) : 680;
     previous.animate([{opacity:1},{opacity:0}],{
       duration, easing:'cubic-bezier(.37,.06,.23,1)',fill:'forwards'
     }).onfinish = () => previous.remove();
@@ -103,6 +109,19 @@
         duration:1050, easing:'cubic-bezier(.18,.65,.22,1)'
       });
     }
+  }
+
+  function loadFull(delay) {
+    clearTimeout(fullTimer);
+    const index = selected;
+    if (index < 0 || (drag?.touch && dragged)) return;
+    fullTimer = setTimeout(() => {
+      const full = new Image();
+      full.src = stills[index].file;
+      full.decode().then(() => {
+        if (selected === index && !(drag?.touch && dragged)) cards[index].img.src = full.src;
+      }).catch(() => {}); // Keep the preview if the full image is unavailable.
+    }, delay);
   }
 
   function select(index, fromTrack = false) {
@@ -121,17 +140,8 @@
       stage.querySelectorAll('.outgoing').forEach(layer=>layer.remove());
     }
     selected = index;
-    clearTimeout(fullTimer);
-    if (index >= 0) {
-      current = index;
-      fullTimer = setTimeout(() => {
-        const full = new Image();
-        full.src = stills[index].file;
-        full.decode().then(() => {
-          if (selected === index) cards[index].img.src = full.src;
-        }).catch(() => {}); // Keep the preview if the full image is unavailable.
-      }, fromTrack ? 120 : 0);
-    }
+    if (index >= 0) current = index;
+    loadFull(fromTrack ? 120 : 0);
     cards.forEach(({button},i) => {
       button.setAttribute('aria-pressed',String(i === selected));
       button.tabIndex = i === current ? 0 : -1;
@@ -163,7 +173,7 @@
       wake();
       return goal+(value-goal)*Math.exp(-dt/duration);
     }
-    offset = ease(offset,target,scrubbing ? 50 : 145);
+    offset = drag?.touch && scrubbing ? target : ease(offset,target,scrubbing ? 50 : 145);
     if (scrubbing) {
       const index = wrap(anchor - Math.round(offset));
       if (index !== selected) select(index,true);
@@ -174,6 +184,10 @@
     cards.forEach((card,i) => {
       const {button,img} = card;
       const t = wrap(i+offset)*26/cards.length;
+      // The first segment of the portrait loop is stationary and offscreen.
+      const parked = portrait && t <= 10 && !card.open && i !== selected && !card.lift;
+      if (parked && card.parked) return;
+      card.parked = parked;
       const [,x,y,size,turn,shear,roll] = pose(t);
       card.open = ease(card.open,i === selected ? 1 : 0,145);
       card.lift = ease(card.lift,i === hover && !drag && i !== selected ? 1 : 0,90);
@@ -185,16 +199,29 @@
       // Project one flat sheet, switching faces as it turns edge-on.
       const angle = turn*r+yaw*k;
       const reverse = Math.abs(angle)>90;
+      const rotation = reverse ? angle-Math.sign(angle)*180 : angle;
       button.classList.toggle('reverse',reverse);
-      const edge = 1.15/scale;
-      button.style.setProperty('--edge-y',Math.round(edge)+'px');
-      button.style.setProperty('--edge-x',Math.round(edge/Math.max(.1,Math.abs(Math.cos(angle*Math.PI/180))))+'px');
-      if (dark.matches) button.style.setProperty('--light-x',Math.round(reverse ? 100-x : 50+(50-x)*r-turn*r*.35-yaw*k*2)+'%');
+      const side = reverse ? card.back : card.face;
+      if (card.light.parentNode !== side) side.append(card.light);
+      if (!coarse.matches) {
+        const edge = 1.15/scale;
+        button.style.setProperty('--edge-y',Math.round(edge)+'px');
+        button.style.setProperty('--edge-x',Math.round(edge/Math.max(.1,Math.abs(Math.cos(angle*Math.PI/180))))+'px');
+      }
+      if (dark.matches && !parked) {
+        // Project the bottom-centre light onto the visible side of the print.
+        const lx = (.5*w-dx)/w, ly = 1.08-dy/h;
+        const turnRad = rotation*Math.PI/180;
+        const facing = Math.max(0,Math.cos(turnRad-Math.atan2(lx,ly)));
+        const strength = facing/(1+6*lx*lx+5*ly*ly);
+        card.light.style.opacity = Math.min(1,1.65*strength).toFixed(2);
+        card.light.style.transform = 'translateX('+Math.round(75*lx-22*Math.sin(turnRad))+'%)';
+      }
       button.style.setProperty('--lift',(-42*card.lift*r)+'%');
       button.style.zIndex = i === selected ? 100 : k > .04 ? 80 : Math.round(1+2*t);
       button.style.transform = 'translate3d('+dx+'px,'+dy+'px,0) translate(-50%,-50%) scale('+scale+') '+
         'perspective(1600px) rotateZ('+(roll*r-12*k*r)+'deg) skewX('+shear*r+'deg) '+
-        'rotateX('+(pitch*k-10*r)+'deg) rotateY('+(reverse ? angle-Math.sign(angle)*180 : angle)+'deg)';
+        'rotateX('+(pitch*k-10*r)+'deg) rotateY('+rotation+'deg)';
       if (k === 0 && !img.getAttribute('src').startsWith('stills-small/')) img.src = 'stills-small/'+stills[i].file;
     });
   }
@@ -218,14 +245,17 @@
     const button = e.target.closest('button');
     dragged = false;
     clearTimeout(wheelEnd);
-    drag = {x:e.clientX,y:e.clientY,offset:target,button,hero:button === cards[selected]?.button};
+    drag = {touch:e.pointerType === 'touch',x:e.clientX,y:e.clientY,offset:target,button,hero:button === cards[selected]?.button};
     (button || stage).setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', e => {
     if (!e.isPrimary) return;
     if (drag) {
       const x = e.clientX-drag.x, y = e.clientY-drag.y;
-      if (Math.hypot(x,y)>7) dragged = true;
+      if (!dragged && Math.hypot(x,y)>7) {
+        dragged = true;
+        if (drag.touch) clearTimeout(fullTimer);
+      }
       if (dragged) {
         scrubbing = true;
         const delta = portrait ? x-y*.45 : y-x*.5;
@@ -241,14 +271,16 @@
   });
   stage.addEventListener('pointerup', e => {
     if (!drag || !e.isPrimary) return;
+    const touch = drag.touch;
     if (dragged && !drag.hero && drag.button && Math.hypot(e.clientX-heroX,e.clientY-heroY)<paper*.52)
       select(cards.findIndex(c=>c.button===drag.button));
     else if (dragged) snap();
     else if (!drag.button) select(-1);
     drag = null;
+    if (touch && dragged) loadFull(120);
     wake();
   });
-  stage.addEventListener('pointercancel', () => { drag = null; snap(); });
+  stage.addEventListener('pointercancel', () => { drag = null; snap(); loadFull(120); });
   window.addEventListener('resize',resize);
   dark.addEventListener('change',wake);
   resize();
