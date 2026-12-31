@@ -63,7 +63,9 @@
 
   let w, h, portrait, paper, heroX, heroY;
   let selected = -1, current = 0, hover = -1, drag, dragged = false;
-  let offset = 18, target = 18, tiltX = 0, tiltY = 0, pitch = 0, yaw = 0;
+  const anchor = 18;
+  let offset = anchor, target = anchor, tiltX = 0, tiltY = 0, pitch = 0, yaw = 0;
+  let scrubbing = false, wheelEnd, fullTimer;
   let frame, last = 0;
   function wake() {
     if (!frame) frame = requestAnimationFrame(render);
@@ -79,15 +81,30 @@
     wake();
   }
 
-  function select(index) {
+  function select(index, fromTrack = false) {
+    if (!fromTrack) {
+      clearTimeout(wheelEnd);
+      scrubbing = false;
+      // Take the shortest route to the same slot, including across 25 → 01.
+      const slot = anchor - (index < 0 ? current : index);
+      target = slot + Math.round((offset-slot)/cards.length)*cards.length;
+    } else if (selected >= 0) {
+      // Keep the large print in place while scrubbing instead of launching a stack of prints.
+      cards[index].open = cards[selected].open;
+      cards[selected].open = 0;
+      if (!reduced.matches) cards[index].img.animate([{opacity:.76},{opacity:1}],{duration:155});
+    }
     selected = index;
+    clearTimeout(fullTimer);
     if (index >= 0) {
       current = index;
-      const full = new Image();
-      full.onload = () => {
-        if (selected === index) cards[index].img.src = full.src;
-      };
-      full.src = stills[index].file;
+      fullTimer = setTimeout(() => {
+        const full = new Image();
+        full.onload = () => {
+          if (selected === index) cards[index].img.src = full.src;
+        };
+        full.src = stills[index].file;
+      }, fromTrack ? 120 : 0);
     }
     cards.forEach(({button},i) => {
       button.setAttribute('aria-pressed',String(i === selected));
@@ -99,7 +116,6 @@
   }
 
   function step(direction) {
-    target -= direction;
     select(wrap(current + direction));
   }
   prev.onclick = () => step(-1);
@@ -121,7 +137,12 @@
       wake();
       return goal+(value-goal)*Math.exp(-dt/duration);
     }
-    offset = ease(offset,target,drag ? 46 : 145);
+    offset = ease(offset,target,scrubbing ? 50 : 145);
+    if (scrubbing) {
+      const index = wrap(anchor - Math.round(offset));
+      if (index !== selected) select(index,true);
+      if (!drag && offset === target && Number.isInteger(target)) scrubbing = false;
+    }
     pitch = ease(pitch,tiltX,110);
     yaw = ease(yaw,tiltY,110);
     cards.forEach((card,i) => {
@@ -144,18 +165,26 @@
     });
   }
 
+  function snap() {
+    target = Math.round(target);
+    wake();
+  }
   stage.addEventListener('wheel', e => {
-    if (e.ctrlKey) return;
+    if (e.ctrlKey || drag) return;
     e.preventDefault();
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    scrubbing = true;
     target -= Math.max(-2,Math.min(2,delta*(e.deltaMode ? .32 : .012)));
+    clearTimeout(wheelEnd);
+    wheelEnd = setTimeout(snap,110);
     wake();
   },{passive:false});
   stage.addEventListener('pointerdown', e => {
     if (!e.isPrimary || e.button !== 0) return;
     const button = e.target.closest('button');
     dragged = false;
-    drag = {x:e.clientX,y:e.clientY,offset:target,button};
+    clearTimeout(wheelEnd);
+    drag = {x:e.clientX,y:e.clientY,offset:target,button,hero:button === cards[selected]?.button};
     (button || stage).setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', e => {
@@ -163,9 +192,10 @@
     if (drag) {
       const x = e.clientX-drag.x, y = e.clientY-drag.y;
       if (Math.hypot(x,y)>7) dragged = true;
-      if (dragged && drag.button !== cards[selected]?.button) {
+      if (dragged) {
+        scrubbing = true;
         const delta = portrait ? x-y*.45 : y-x*.5;
-        target = drag.offset + delta / Math.max(44,w*.05);
+        target = drag.offset + (drag.hero ? x / Math.max(76,paper*.34) : delta / Math.max(44,w*.05));
         wake();
       }
     } else if (e.pointerType === 'mouse') {
@@ -177,16 +207,14 @@
   });
   stage.addEventListener('pointerup', e => {
     if (!drag || !e.isPrimary) return;
-    const dx = e.clientX-drag.x;
-    if (drag.button === cards[selected]?.button && Math.abs(dx)>38) step(dx<0 ? 1 : -1);
-    else if (dragged && drag.button && Math.hypot(e.clientX-heroX,e.clientY-heroY)<paper*.52)
+    if (dragged && !drag.hero && drag.button && Math.hypot(e.clientX-heroX,e.clientY-heroY)<paper*.52)
       select(cards.findIndex(c=>c.button===drag.button));
-    else if (dragged) target = Math.round(target);
+    else if (dragged) snap();
     else if (!drag.button) select(-1);
     drag = null;
     wake();
   });
-  stage.addEventListener('pointercancel', () => { drag = null; wake(); });
+  stage.addEventListener('pointercancel', () => { drag = null; snap(); });
   window.addEventListener('resize',resize);
   resize();
   select(0);
