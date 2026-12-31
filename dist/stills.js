@@ -3,6 +3,7 @@
   const counter = document.querySelector('.transport output');
   const [prev, next] = document.querySelectorAll('.transport button');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const dark = matchMedia('(prefers-color-scheme: dark)');
   const menu = document.querySelector('#navigation');
   const number = n => String(n).padStart(2, '0');
   const series = (prefix, count, title) => Array.from({length: count}, (_, i) =>
@@ -41,10 +42,10 @@
 
   const cards = stills.map(({file,label}, i) => {
     const button = document.createElement('button');
-    button.className = file.startsWith('film-02') ? 'print temple' : 'print';
+    button.className = 'print';
     button.setAttribute('aria-label', label);
     button.setAttribute('aria-pressed','false');
-    button.innerHTML = '<span class="paper"><img draggable="false" alt=""></span><span class="back"></span>';
+    button.innerHTML = '<span class="paper"><span class="exposure"><span class="image-well"><img draggable="false" alt=""></span></span></span><span class="back" aria-hidden="true"></span>';
     const img = button.querySelector('img');
     img.src = 'stills-small/' + file;
     button.addEventListener('click', event => {
@@ -58,12 +59,14 @@
       if (hover === i) { hover = -1; wake(); }
     });
     stage.append(button);
-    return {button, img, lift:0, open:0};
+    return {button, img, face:button.querySelector('.paper'), lift:0, open:0};
   });
 
   let w, h, portrait, paper, heroX, heroY;
   let selected = -1, current = 0, hover = -1, drag, dragged = false;
-  let offset = 18, target = 18, tiltX = 0, tiltY = 0, pitch = 0, yaw = 0;
+  const anchor = 18;
+  let offset = anchor, target = anchor, tiltX = 0, tiltY = 0, pitch = 0, yaw = 0;
+  let scrubbing = false, wheelEnd, fullTimer;
   let frame, last = 0;
   function wake() {
     if (!frame) frame = requestAnimationFrame(render);
@@ -79,15 +82,55 @@
     wake();
   }
 
-  function select(index) {
+  function dissolve(from, to, fromTrack) {
+    const fading = from.face.querySelectorAll('.outgoing');
+    const previous = from.face.firstElementChild;
+    const thumbnail = previous.cloneNode(true);
+    from.img = thumbnail.querySelector('img');
+    from.face.prepend(thumbnail);
+    previous.classList.add('outgoing');
+    // Carry unfinished fades across fast swipes in their original stacking order.
+    to.face.append(previous, ...fading);
+    for (const layer of fading) {
+      for (const fade of layer.getAnimations()) fade.playbackRate = 2;
+    }
+    const duration = fromTrack ? (fading.length ? 210 : 420) : 680;
+    previous.animate([{opacity:1},{opacity:0}],{
+      duration, easing:'cubic-bezier(.37,.06,.23,1)',fill:'forwards'
+    }).onfinish = () => previous.remove();
+    if (!fromTrack) {
+      to.img.animate([{transform:'scale(1.028)'},{transform:'scale(1)'}],{
+        duration:1050, easing:'cubic-bezier(.18,.65,.22,1)'
+      });
+    }
+  }
+
+  function select(index, fromTrack = false) {
+    if (!fromTrack) {
+      clearTimeout(wheelEnd);
+      scrubbing = false;
+      // Take the shortest route to the same slot, including across 25 → 01.
+      const slot = anchor - (index < 0 ? current : index);
+      target = slot + Math.round((offset-slot)/cards.length)*cards.length;
+    }
+    if (selected >= 0 && index >= 0 && selected !== index) {
+      cards[index].open = cards[selected].open;
+      cards[selected].open = 0;
+      if (!reduced.matches) dissolve(cards[selected],cards[index],fromTrack);
+    } else if (index < 0) {
+      stage.querySelectorAll('.outgoing').forEach(layer=>layer.remove());
+    }
     selected = index;
+    clearTimeout(fullTimer);
     if (index >= 0) {
       current = index;
-      const full = new Image();
-      full.onload = () => {
-        if (selected === index) cards[index].img.src = full.src;
-      };
-      full.src = stills[index].file;
+      fullTimer = setTimeout(() => {
+        const full = new Image();
+        full.src = stills[index].file;
+        full.decode().then(() => {
+          if (selected === index) cards[index].img.src = full.src;
+        }).catch(() => {}); // Keep the preview if the full image is unavailable.
+      }, fromTrack ? 120 : 0);
     }
     cards.forEach(({button},i) => {
       button.setAttribute('aria-pressed',String(i === selected));
@@ -99,7 +142,6 @@
   }
 
   function step(direction) {
-    target -= direction;
     select(wrap(current + direction));
   }
   prev.onclick = () => step(-1);
@@ -121,7 +163,12 @@
       wake();
       return goal+(value-goal)*Math.exp(-dt/duration);
     }
-    offset = ease(offset,target,drag ? 46 : 145);
+    offset = ease(offset,target,scrubbing ? 50 : 145);
+    if (scrubbing) {
+      const index = wrap(anchor - Math.round(offset));
+      if (index !== selected) select(index,true);
+      if (!drag && offset === target && Number.isInteger(target)) scrubbing = false;
+    }
     pitch = ease(pitch,tiltX,110);
     yaw = ease(yaw,tiltY,110);
     cards.forEach((card,i) => {
@@ -135,27 +182,43 @@
       const dx = x*w/100*r+heroX*k;
       const dy = y*h/100*r+heroY*k-4*k*r*paper*.13;
       const scale = width/paper*(1+.08*card.lift)*r+k;
+      // Project one flat sheet, switching faces as it turns edge-on.
+      const angle = turn*r+yaw*k;
+      const reverse = Math.abs(angle)>90;
+      button.classList.toggle('reverse',reverse);
+      const edge = 1.15/scale;
+      button.style.setProperty('--edge-y',Math.round(edge)+'px');
+      button.style.setProperty('--edge-x',Math.round(edge/Math.max(.1,Math.abs(Math.cos(angle*Math.PI/180))))+'px');
+      if (dark.matches) button.style.setProperty('--light-x',Math.round(reverse ? 100-x : 50+(50-x)*r-turn*r*.35-yaw*k*2)+'%');
       button.style.setProperty('--lift',(-42*card.lift*r)+'%');
       button.style.zIndex = i === selected ? 100 : k > .04 ? 80 : Math.round(1+2*t);
       button.style.transform = 'translate3d('+dx+'px,'+dy+'px,0) translate(-50%,-50%) scale('+scale+') '+
         'perspective(1600px) rotateZ('+(roll*r-12*k*r)+'deg) skewX('+shear*r+'deg) '+
-        'rotateX('+(pitch*k-10*r)+'deg) rotateY('+(turn*r+yaw*k)+'deg)';
+        'rotateX('+(pitch*k-10*r)+'deg) rotateY('+(reverse ? angle-Math.sign(angle)*180 : angle)+'deg)';
       if (k === 0 && !img.getAttribute('src').startsWith('stills-small/')) img.src = 'stills-small/'+stills[i].file;
     });
   }
 
+  function snap() {
+    target = Math.round(target);
+    wake();
+  }
   stage.addEventListener('wheel', e => {
-    if (e.ctrlKey) return;
+    if (e.ctrlKey || drag) return;
     e.preventDefault();
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    scrubbing = true;
     target -= Math.max(-2,Math.min(2,delta*(e.deltaMode ? .32 : .012)));
+    clearTimeout(wheelEnd);
+    wheelEnd = setTimeout(snap,110);
     wake();
   },{passive:false});
   stage.addEventListener('pointerdown', e => {
     if (!e.isPrimary || e.button !== 0) return;
     const button = e.target.closest('button');
     dragged = false;
-    drag = {x:e.clientX,y:e.clientY,offset:target,button};
+    clearTimeout(wheelEnd);
+    drag = {x:e.clientX,y:e.clientY,offset:target,button,hero:button === cards[selected]?.button};
     (button || stage).setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', e => {
@@ -163,9 +226,10 @@
     if (drag) {
       const x = e.clientX-drag.x, y = e.clientY-drag.y;
       if (Math.hypot(x,y)>7) dragged = true;
-      if (dragged && drag.button !== cards[selected]?.button) {
+      if (dragged) {
+        scrubbing = true;
         const delta = portrait ? x-y*.45 : y-x*.5;
-        target = drag.offset + delta / Math.max(44,w*.05);
+        target = drag.offset + (drag.hero ? x / Math.max(76,paper*.34) : delta / Math.max(44,w*.05));
         wake();
       }
     } else if (e.pointerType === 'mouse') {
@@ -177,17 +241,16 @@
   });
   stage.addEventListener('pointerup', e => {
     if (!drag || !e.isPrimary) return;
-    const dx = e.clientX-drag.x;
-    if (drag.button === cards[selected]?.button && Math.abs(dx)>38) step(dx<0 ? 1 : -1);
-    else if (dragged && drag.button && Math.hypot(e.clientX-heroX,e.clientY-heroY)<paper*.52)
+    if (dragged && !drag.hero && drag.button && Math.hypot(e.clientX-heroX,e.clientY-heroY)<paper*.52)
       select(cards.findIndex(c=>c.button===drag.button));
-    else if (dragged) target = Math.round(target);
+    else if (dragged) snap();
     else if (!drag.button) select(-1);
     drag = null;
     wake();
   });
-  stage.addEventListener('pointercancel', () => { drag = null; wake(); });
+  stage.addEventListener('pointercancel', () => { drag = null; snap(); });
   window.addEventListener('resize',resize);
+  dark.addEventListener('change',wake);
   resize();
   select(0);
 })();

@@ -1,7 +1,7 @@
 name: Stills preview
 on:
   push:
-    branches: [stills-preview]
+    branches: ['stills-preview*']
 permissions:
   contents: read
 jobs:
