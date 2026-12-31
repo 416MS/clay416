@@ -2,34 +2,19 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 async function checkMenu(page, width) {
-  const menu = page.locator('#navigation');
-  const toggle = page.locator('.menu-toggle');
-  assert.equal(await toggle.isVisible(),width < 768);
-  if (width >= 768) {
-    assert.equal(await menu.evaluate(el=>getComputedStyle(el).flexDirection),'row');
-    return;
-  }
+  const nav = page.locator('#navigation');
+  const picker = page.locator('.menu-toggle select');
+  assert.equal(await nav.isVisible(),width >= 768);
+  assert.equal(await picker.isVisible(),width < 768);
+  if (width >= 768) return;
+  assert.deepEqual(await picker.locator('option').allTextContents(),['Home','Stills','Contact']);
+  assert.equal(await picker.locator('option:checked').textContent(),
+    await nav.locator('[aria-current="page"]').textContent());
+  const rect = await picker.boundingBox();
+  assert(rect.width >= 44 && rect.height >= 44 && rect.x + rect.width <= width);
   for (const colorScheme of ['dark','light']) {
     await page.emulateMedia({colorScheme});
-    await toggle.click();
-    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
-    await menu.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
-    const rect = await menu.boundingBox();
-    assert(rect.x >= 0 && rect.x + rect.width <= width);
-    assert.equal(await menu.locator('[aria-current="page"]').count(),1);
-    const scales = await page.locator('#menu-lens feDisplacementMap').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('scale')));
-    assert.equal(new Set(scales).size,3);
-    const glass = await menu.evaluate(el=>getComputedStyle(el,'::before').backdropFilter);
-    assert(glass.includes('#menu-lens') && !glass.includes('blur('));
-    assert.equal(await menu.evaluate(el=>getComputedStyle(el,'::after').content),'none');
-    for (const link of await menu.locator('a').all()) {
-      assert((await link.boundingBox()).height >= 44);
-      assert.equal(await link.evaluate(el=>getComputedStyle(el).color),
-        colorScheme==='dark'?'rgb(255, 255, 255)':'rgb(36, 35, 34)');
-    }
-    await page.keyboard.press('Escape');
-    await menu.waitFor({state:'hidden'});
-    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    assert.equal(await picker.evaluate(el=>getComputedStyle(el).colorScheme),colorScheme);
   }
 }
 
@@ -104,8 +89,8 @@ async function checkTrack(page, width, height) {
       await page.goto('http://127.0.0.1:4321/index.html');
       await checkTheme(page);
       await checkMenu(page,width);
-      if(width<768) await page.locator('.menu-toggle').click();
-      await page.getByRole('link',{name:'Stills',exact:true}).click();
+      if(width<768) await page.locator('.menu-toggle select').selectOption({label:'Stills'});
+      else await page.getByRole('link',{name:'Stills',exact:true}).click();
       await page.waitForSelector('.print[aria-pressed=true]');
       await page.evaluate(() => document.activeViewTransition?.finished);
       assert.equal(await page.locator('.print').count(),25);
@@ -123,8 +108,8 @@ async function checkTrack(page, width, height) {
       assert.equal(await page.locator('.outgoing').count(),0);
       await page.getByLabel('Next still').click();
       await page.waitForFunction(()=>document.querySelector('.print[aria-pressed=true]').getBoundingClientRect().width>innerWidth*.27);
-      if(width<768) await page.locator('.menu-toggle').click();
-      await page.getByRole('link',{name:'Contact',exact:true}).click();
+      if(width<768) await page.locator('.menu-toggle select').selectOption({label:'Contact'});
+      else await page.getByRole('link',{name:'Contact',exact:true}).click();
       await page.waitForSelector('.contact-page');
       await page.evaluate(() => document.activeViewTransition?.finished);
       await checkTheme(page);
