@@ -17,7 +17,12 @@ async function checkMenu(page, width) {
     const rect = await menu.boundingBox();
     assert(rect.x >= 0 && rect.x + rect.width <= width);
     assert.equal(await menu.locator('[aria-current="page"]').count(),1);
-    assert.equal(await page.locator('#menu-lens feDisplacementMap').count(),1);
+    const scales = await page.locator('#menu-lens feDisplacementMap').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('scale')));
+    assert.equal(new Set(scales).size,3);
+    for (const layer of ['::before','::after']) {
+      const filter = await menu.evaluate((el,layer)=>getComputedStyle(el,layer).backdropFilter,layer);
+      assert(!filter.includes('blur('));
+    }
     for (const link of await menu.locator('a').all()) {
       assert((await link.boundingBox()).height >= 44);
       assert.equal(await link.evaluate(el=>getComputedStyle(el).color),

@@ -25,10 +25,17 @@ function addMenuLens() {
     }
   }
   ctx.putImageData(pixels, 0, 0);
+  // Only the rim has nonzero displacement. Split wavelengths there, then recombine.
+  const channels = [36, 42, 48].map((scale, i) => `
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix values="${i===0?1:0} 0 0 0 0  0 ${i===1?1:0} 0 0 0  0 0 ${i===2?1:0} 0 0  0 0 0 1 0" result="channel${i}"/>
+  `).join('');
   navigation.insertAdjacentHTML('afterend', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <filter id="menu-lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage href="${map.toDataURL()}" width="${w}" height="${h}" result="map"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="42" xChannelSelector="R" yChannelSelector="G"/>
+      ${channels}
+      <feBlend in="channel0" in2="channel1" mode="screen" result="rg"/>
+      <feBlend in="rg" in2="channel2" mode="screen"/>
     </filter>
   </svg>`);
   navigation.style.setProperty('--lens', 'url(#menu-lens)');
