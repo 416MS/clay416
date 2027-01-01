@@ -62,6 +62,7 @@ async function checkFilmLight(page,film,width) {
     const [[r,g,b],dark] = direction==='right' ? [left,right] : [right,left];
     console.log('Lighting',JSON.stringify({direction,left,right,innerLeft,innerRight,box}));
     assert.ok(r>g && g>b && r>dark[0]+25);
+    assert.ok(dark[0]<5);
     assert.deepEqual(direction==='right'?innerLeft:innerRight,[255,255,255,255]);
   }
   await page.emulateMedia({colorScheme:'light'});
