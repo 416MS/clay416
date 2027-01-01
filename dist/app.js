@@ -61,7 +61,7 @@ if(filmSection){
     poster.alt='Drum Tower at dusk in Beijing';
     poster.width=2660;
     poster.height=2160;
-    shichahai.querySelector('h3 a').textContent='什刹海 / Clay_416';
+    shichahai.querySelector('h3 a').innerHTML='<span lang="zh-CN">什刹海</span> / Clay_416';
     gallery.prepend(shichahai);
     filmSection.remove();
   }

@@ -327,6 +327,7 @@ async function checkTrack(page, width, height) {
           if (path==='film-03') {
             await page.emulateMedia({reducedMotion:'reduce'});
             assert.equal(await page.locator('h1').textContent(),'什刹海');
+            await page.evaluate(()=>document.fonts.ready);
             assert.equal(await page.locator('iframe').getAttribute('data-src'),'https://www.youtube.com/embed/sko5taHRwlI?si=jfAh0fEgglH1tYJL');
             assert.equal(await page.locator('.still-open').count(),6);
             await page.locator('.still img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
