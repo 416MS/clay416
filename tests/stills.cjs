@@ -61,6 +61,23 @@ async function checkFilmLight(page,film,width) {
     },{data:png.toString('base64'),box});
     const [[r,g,b],dark] = direction==='right' ? [left,right] : [right,left];
     console.log('Lighting',JSON.stringify({direction,left,right,innerLeft,innerRight,box}));
+    if (r<=dark[0]+25) {
+      for (const mode of ['inline','shadow','flat','offset']) {
+        const desc = await player.evaluate((el,mode)=>{
+          const filter = document.getElementById('film-ambient');
+          if(mode==='inline') el.style.filter='url(#film-ambient)';
+          if(mode==='shadow') el.style.filter='drop-shadow(0 0 65px orange)';
+          if(mode==='flat') { el.style.filter='url(#film-ambient)'; el.querySelector('iframe').style.visibility='hidden'; el.style.background='white'; }
+          if(mode==='offset') filter.innerHTML='<feOffset dx="-40" />';
+          return [mode,getComputedStyle(el).filter,filter.firstElementChild?.tagName];
+        },mode);
+        const shot = await page.screenshot({clip:{x:8,y:374,width:1,height:1}});
+        console.log('Lighting '+JSON.stringify({desc,pixel:await page.evaluate(async data=>{
+          const img = new Image();img.src='data:image/png;base64,'+data;await img.decode();
+          const ctx=document.createElement('canvas').getContext('2d');ctx.drawImage(img,0,0);return [...ctx.getImageData(0,0,1,1).data];
+        },shot.toString('base64'))}));
+      }
+    }
     assert.ok(r>g && g>b && r>dark[0]+25);
     assert.deepEqual(direction==='right'?innerLeft:innerRight,[255,255,255,255]);
   }
