@@ -29,8 +29,12 @@ async function checkTheme(page) {
       assert.equal(await back.locator('.back').isVisible(),true);
       assert.equal(await back.locator('.paper').isVisible(),false);
       const stock = back.locator('.back');
-      const signature = await stock.evaluate(el=>getComputedStyle(el,'::after').fontStyle);
-      assert.equal(signature,'italic');
+      const signature = await stock.evaluate(async el=>{
+        const style = getComputedStyle(el,'::after');
+        const fonts = await document.fonts.load(style.font,'Clay_416');
+        return [style.fontStyle,fonts[0]?.family,fonts[0]?.status];
+      });
+      assert.deepEqual(signature,['normal','Courier Prime','loaded']);
       assert.match(await stock.evaluate(el=>getComputedStyle(el).backgroundImage),/print-back\.webp/);
       await stock.evaluate(async el => {
         const texture = new Image();

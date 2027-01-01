@@ -1,3 +1,8 @@
+@font-face{
+  font-family:"Courier Prime";
+  src:url("fonts/CourierPrime-Regular.ttf") format("truetype");
+  font-display:swap;
+}
 .stills-page{
   --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.77' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.34'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cpath filter='url(%23g)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");
   height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none;user-select:none}
@@ -57,7 +62,7 @@
 }
 .print .back::after{
   content:'Clay_416';position:absolute;right:5%;bottom:5%;
-  font:italic 400 calc(var(--paper)*.034)/1 Georgia,"Times New Roman",serif;letter-spacing:-.02em;
+  font:400 calc(var(--paper)*.034)/1 "Courier Prime",monospace;letter-spacing:0;
   color:#39342cb8;text-shadow:0 1px #fff4;
 }
 .print[aria-pressed=true]{cursor:zoom-out}
