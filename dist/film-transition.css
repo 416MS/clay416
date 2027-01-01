@@ -63,7 +63,7 @@
   }
   .film-player.has-ambience::after{
     content:'';position:absolute;pointer-events:none;
-    inset:calc(-3 * var(--spread)) max(-6vw,500px - 50vw);
+    inset:calc(-3 * var(--spread)) min(-6vw,500px - 50vw);
     padding:calc(3 * var(--spread)) max(6vw,50vw - 500px);
     -webkit-backdrop-filter:blur(var(--spread)) grayscale(1) sepia(1) saturate(2.2) brightness(.78);
     backdrop-filter:blur(var(--spread)) grayscale(1) sepia(1) saturate(2.2) brightness(.78);
