@@ -57,6 +57,19 @@
 @media(prefers-reduced-motion:reduce){.film-poster,.film-poster>img,.film-poster-play{transition:none}}
 
 @media(prefers-color-scheme:dark){
-  .film-player.has-ambience{overflow:visible}
-  .film-player.has-ambience iframe{filter:url("#film-ambient")}
+  .film-player.has-ambience{
+    --spread:min(15vw,170px);
+    overflow:visible;will-change:opacity;
+  }
+  .film-player.has-ambience::after{
+    content:'';position:absolute;pointer-events:none;
+    inset:calc(-3 * var(--spread)) max(-6vw,500px - 50vw);
+    padding:calc(3 * var(--spread)) max(6vw,50vw - 500px);
+    -webkit-backdrop-filter:blur(var(--spread)) grayscale(1) sepia(1) saturate(2.2) brightness(.78);
+    backdrop-filter:blur(var(--spread)) grayscale(1) sepia(1) saturate(2.2) brightness(.78);
+    -webkit-mask:linear-gradient(black 0 0) content-box,linear-gradient(black 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(black 0 0) content-box,linear-gradient(black 0 0);
+    mask-composite:exclude;
+  }
 }
