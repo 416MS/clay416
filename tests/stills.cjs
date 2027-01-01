@@ -39,7 +39,8 @@ async function checkTheme(page) {
       if (process.env.GITHUB_ACTIONS && page.viewportSize().width === 1440) {
         await page.screenshot({path:`previews/stills-${scheme}.png`});
         const closeup = await page.addStyleTag({content:
-          '.print.preview-back {transform:none!important;left:25%;top:15%;z-index:101!important}'
+          '.print.preview-back {transform:none!important;left:25%;top:15%;z-index:101!important} '+
+          '.print.preview-back .back {mask-image:none;translate:none}'
         });
         await back.evaluate(el=>el.classList.add('preview-back'));
         await stock.screenshot({path:`previews/print-back-${scheme}.png`});
