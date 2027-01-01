@@ -56,8 +56,8 @@
   box-shadow:0 1px #948d80,0 3px 8px #231f1930,0 9px 18px -6px #18151030;
 }
 .print .back::after{
-  content:'Clay_416';position:absolute;right:5%;bottom:4.5%;
-  font:400 calc(var(--paper)*.046)/1 "Space Mono",monospace;letter-spacing:.06em;
+  content:'Clay_416';position:absolute;right:5%;bottom:5%;
+  font:italic 400 calc(var(--paper)*.034)/1 Georgia,"Times New Roman",serif;letter-spacing:-.02em;
   color:#39342cb8;text-shadow:0 1px #fff4;
 }
 .print[aria-pressed=true]{cursor:zoom-out}
@@ -98,6 +98,13 @@
 .transport button{display:grid;place-items:center;background:none;color:inherit;width:44px;height:44px;border:none;padding:0;cursor:pointer}
 .transport svg{width:23px;fill:none;stroke:currentColor;stroke-width:1.1}
 .transport button:hover{color:var(--red)}
+@media(max-width:767px),(any-pointer:coarse){
+  .transport,.transport button{touch-action:manipulation}
+  /* Extend each target away from the counter, keeping the original 44px content box. */
+  .transport button{box-sizing:content-box;padding:20px 10px 8px;margin:-20px -10px -8px}
+  .transport button:first-child{padding-left:22px;margin-left:-22px}
+  .transport button:last-child{padding-right:22px;margin-right:-22px}
+}
 @media(orientation:landscape){
   #prints{clip-path:inset(76px 0 0)}
 }
@@ -117,7 +124,7 @@
 .print.small :is(.paper,.image-well,.back){mask-image:none}
 .print.small .paper,.print.small .back{translate:none;box-shadow:0 3px 7px #0003}
 .print.small .exposure{background:var(--stock)}
-.print.small .back::after{font-size:calc(var(--paper)*.015)}
+.print.small .back::after{font-size:calc(var(--paper)*.01133)}
 @media(pointer:coarse){
   .stills-page main::before{display:none}
   .stills-page .site-header{top:env(safe-area-inset-top)}

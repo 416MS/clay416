@@ -29,6 +29,8 @@ async function checkTheme(page) {
       assert.equal(await back.locator('.back').isVisible(),true);
       assert.equal(await back.locator('.paper').isVisible(),false);
       const stock = back.locator('.back');
+      const signature = await stock.evaluate(el=>getComputedStyle(el,'::after').fontStyle);
+      assert.equal(signature,'italic');
       assert.match(await stock.evaluate(el=>getComputedStyle(el).backgroundImage),/print-back\.webp/);
       await stock.evaluate(async el => {
         const texture = new Image();
@@ -52,6 +54,27 @@ async function checkTheme(page) {
     }
     for (const dialog of await page.locator('dialog').all())
       assert.equal(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),background);
+  }
+}
+
+async function checkArrowTargets(page) {
+  const counter = page.locator('.transport output');
+  const middle = await counter.boundingBox();
+  const scale = await page.evaluate(()=>visualViewport.scale);
+  for (const [name,sign,expected] of [['Previous still',-1,'24 / 25'],['Next still',1,'01 / 25']]) {
+    const button = page.getByLabel(name);
+    const target = await button.boundingBox();
+    const arrow = await button.locator('svg').boundingBox();
+    assert.equal(arrow.width,23);
+    assert.equal(target.width,76);
+    assert.equal(target.height,72);
+    assert.equal(await button.evaluate(el=>getComputedStyle(el).touchAction),'manipulation');
+    const x = arrow.x + arrow.width/2, y = arrow.y + arrow.height/2;
+    assert(Math.abs(x - middle.x - middle.width/2 - sign*(middle.width/2+32)) < 1);
+    assert(Math.abs(y - middle.y - middle.height/2) < 1);
+    for (let tap=0; tap<2; tap++) await page.touchscreen.tap(x+sign*36,y-32);
+    await page.waitForFunction(value=>document.querySelector('output').textContent===value,expected);
+    assert.equal(await page.evaluate(()=>visualViewport.scale),scale);
   }
 }
 
@@ -141,6 +164,7 @@ async function checkTrack(page, width, height) {
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       await checkTheme(page);
       if (width===390) {
+        await checkArrowTargets(page);
         await checkSwipe(page);
         await page.reload();
         await page.waitForSelector('.print[aria-pressed=true]');
