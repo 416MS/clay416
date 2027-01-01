@@ -64,6 +64,7 @@ async function checkTheme(page) {
 async function checkArrowTargets(page) {
   const counter = page.locator('.transport output');
   const middle = await counter.boundingBox();
+  const client = await page.context().newCDPSession(page);
   const scale = await page.evaluate(()=>visualViewport.scale);
   for (const [name,sign,expected] of [['Previous still',-1,'24 / 25'],['Next still',1,'01 / 25']]) {
     const button = page.getByLabel(name);
@@ -76,7 +77,14 @@ async function checkArrowTargets(page) {
     const x = arrow.x + arrow.width/2, y = arrow.y + arrow.height/2;
     assert(Math.abs(x - middle.x - middle.width/2 - sign*(middle.width/2+32)) < 1);
     assert(Math.abs(y - middle.y - middle.height/2) < 1);
-    for (let tap=0; tap<2; tap++) await page.touchscreen.tap(x+sign*36,y-32);
+    await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    const pressed = await button.evaluate(el=>{
+      const css = getComputedStyle(el);
+      return [css.webkitTapHighlightColor,css.backgroundColor,css.appearance,css.boxShadow];
+    });
+    assert.deepEqual(pressed,['rgba(0, 0, 0, 0)','rgba(0, 0, 0, 0)','none','none']);
+    await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.touchscreen.tap(x+sign*36,y-32);
     await page.waitForFunction(value=>document.querySelector('output').textContent===value,expected);
     assert.equal(await page.evaluate(()=>visualViewport.scale),scale);
   }

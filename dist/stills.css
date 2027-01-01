@@ -100,9 +100,13 @@
 }
 .transport{position:absolute;left:25%;bottom:4%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;color:var(--ink)}
 .transport output{min-width:7ch;text-align:center;font:12px "Space Mono",monospace;letter-spacing:0}
-.transport button{display:grid;place-items:center;background:none;color:inherit;width:44px;height:44px;border:none;padding:0;cursor:pointer}
-.transport svg{width:23px;fill:none;stroke:currentColor;stroke-width:1.1}
-.transport button:hover{color:var(--red)}
+.transport button{display:grid;place-items:center;background:none;color:inherit;width:44px;height:44px;border:none;padding:0;cursor:pointer;
+  -webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+.transport svg{pointer-events:none;width:23px;fill:none;stroke:currentColor;stroke-width:1.1}
+@media(hover:hover) and (pointer:fine){
+  .transport button:hover{color:var(--red)}
+}
+.transport button:active svg{opacity:.65}
 @media(max-width:767px),(any-pointer:coarse){
   .transport,.transport button{touch-action:manipulation}
   /* Extend each target away from the counter, keeping the original 44px content box. */
