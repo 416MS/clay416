@@ -43,22 +43,26 @@ async function checkFilmLight(page,film,width) {
   for (const direction of ['right','left']) {
     await frame.evaluate((body,dir)=>{
       body.replaceChildren();
+      body.style.height = '100vh';
       body.style.background = 'linear-gradient(to '+dir+',white 50%,black 50%)';
+      return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     },direction);
     const png = await page.screenshot();
-    const [left,right] = await page.evaluate(async ({data,box})=>{
+    const [left,right,innerLeft,innerRight] = await page.evaluate(async ({data,box})=>{
       const image = new Image();
       image.src = 'data:image/png;base64,'+data;
       await image.decode();
       const ctx = document.createElement('canvas').getContext('2d');
       const y = Math.floor(box.y+box.height/2);
-      return [box.x-15,box.x+box.width+15].map(x=>{
+      return [box.x-15,box.x+box.width+15,box.x+20,box.x+box.width-20].map(x=>{
         ctx.drawImage(image,Math.floor(x),y,1,1,0,0,1,1);
         return [...ctx.getImageData(0,0,1,1).data];
       });
     },{data:png.toString('base64'),box});
     const [[r,g,b],dark] = direction==='right' ? [left,right] : [right,left];
-    assert.ok(r>g && g>b && r>dark[0]+25,JSON.stringify({direction,left,right}));
+    console.log('Lighting',JSON.stringify({direction,left,right,innerLeft,innerRight,box}));
+    assert.ok(r>g && g>b && r>dark[0]+25);
+    assert.deepEqual(direction==='right'?innerLeft:innerRight,[255,255,255,255]);
   }
   await page.emulateMedia({colorScheme:'light'});
   assert.equal(await lit(),false);
