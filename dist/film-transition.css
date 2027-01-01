@@ -57,5 +57,6 @@
 @media(prefers-reduced-motion:reduce){.film-poster,.film-poster>img,.film-poster-play{transition:none}}
 
 @media(prefers-color-scheme:dark){
-  .film-player.has-ambience{overflow:visible;filter:url("#film-ambient")}
+  .film-player.has-ambience{overflow:visible}
+  .film-player.has-ambience iframe{filter:url("#film-ambient")}
 }

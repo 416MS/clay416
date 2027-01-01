@@ -21,7 +21,7 @@ async function checkFilmLight(page,film,width) {
 
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   const player = page.locator('.film-player');
-  const lit = () => player.evaluate(el=>getComputedStyle(el).filter.includes('#film-ambient'));
+  const lit = () => player.locator('iframe').evaluate(el=>getComputedStyle(el).filter.includes('#film-ambient'));
   assert.equal(await lit(),false);
   await page.getByRole('button',{name:'Play film'}).click();
   await page.waitForFunction(()=>window.setFilmState !== undefined);
@@ -62,15 +62,20 @@ async function checkFilmLight(page,film,width) {
     const [[r,g,b],dark] = direction==='right' ? [left,right] : [right,left];
     console.log('Lighting',JSON.stringify({direction,left,right,innerLeft,innerRight,box}));
     if (r<=dark[0]+25) {
-      for (const mode of ['inline','shadow','flat','offset']) {
+      for (const mode of ['composite','isolate','nofill','offset','tint','blur','sameorigin']) {
         const desc = await player.evaluate((el,mode)=>{
           const filter = document.getElementById('film-ambient');
-          if(mode==='inline') el.style.filter='url(#film-ambient)';
-          if(mode==='shadow') el.style.filter='drop-shadow(0 0 65px orange)';
-          if(mode==='flat') { el.style.filter='url(#film-ambient)'; el.querySelector('iframe').style.visibility='hidden'; el.style.background='white'; }
+          const frame = el.querySelector('iframe');
+          if(mode==='composite') el.style.transform='translateZ(0)';
+          if(mode==='isolate') {frame.style.filter='none';el.style.filter='url(#film-ambient)'; el.style.isolation='isolate';}
+          if(mode==='nofill') el.style.background='transparent';
           if(mode==='offset') filter.innerHTML='<feOffset dx="-40" />';
+          if(mode==='tint') filter.innerHTML='<feColorMatrix values="0 0 0 0 1 0 0 0 0 .65 0 0 0 0 .36 .17 .57 .06 0 0"/><feGaussianBlur stdDeviation="60"/>';
+          if(mode==='blur') filter.innerHTML='<feGaussianBlur stdDeviation="60"/>';
+          if(mode==='sameorigin') frame.srcdoc='<body style="background:white">same</body>';
           return [mode,getComputedStyle(el).filter,filter.firstElementChild?.tagName];
         },mode);
+        await page.waitForTimeout(180);
         const shot = await page.screenshot({clip:{x:8,y:374,width:1,height:1}});
         console.log('Lighting '+JSON.stringify({desc,pixel:await page.evaluate(async data=>{
           const img = new Image();img.src='data:image/png;base64,'+data;await img.decode();
