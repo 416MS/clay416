@@ -57,9 +57,9 @@
 @media(prefers-reduced-motion:reduce){.film-poster,.film-poster>img,.film-poster-play{transition:none}}
 
 @media(prefers-color-scheme:dark){
-  .film-page{overflow-x:clip}
   .film-player.is-playing{
     --spread:min(15vw,170px);
+    --gutter:min(3 * var(--spread),50vw - 50%);
     --warm-light:blur(var(--spread)) grayscale(1) brightness(.48) sepia(1) saturate(2.5) hue-rotate(-12deg);
     /* Isolate the playing frame from the title and stills behind the glow. */
     overflow:visible;will-change:opacity;
@@ -67,8 +67,8 @@
   .film-player.is-playing::after{
     content:'';position:absolute;pointer-events:none;
     opacity:0;visibility:hidden;transition:opacity .65s ease,visibility .65s;
-    inset:calc(-3 * var(--spread));
-    padding:calc(3 * var(--spread));
+    inset:calc(-3 * var(--spread)) calc(-1 * var(--gutter));
+    padding:calc(3 * var(--spread)) var(--gutter);
     -webkit-backdrop-filter:var(--warm-light);
     backdrop-filter:var(--warm-light);
     /* Leave the frame and its controls untouched. */
