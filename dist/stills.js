@@ -7,9 +7,10 @@
   const coarse = matchMedia('(pointer: coarse)');
   const menu = document.querySelector('#navigation');
   const number = n => String(n).padStart(2, '0');
-  const series = (prefix, count, title) => Array.from({length: count}, (_, i) =>
-    ({file: prefix + number(i + 1) + '.jpg', label: title + ' · ' + number(i + 1)}));
+  const series = (prefix, count, title, extension = '.jpg') => Array.from({length: count}, (_, i) =>
+    ({file: prefix + number(i + 1) + extension, label: title + ' · ' + number(i + 1)}));
   const stills = [
+    ...series('film-03-still-', 6, '什刹海', '.webp'),
     ...series('film-02-still-', 7, 'Yonghe Temple'),
     ...series('photo-', 9, 'Blue Vinyl'),
     ...series('film-01-still-', 9, 'Create a unique perfume')
@@ -69,7 +70,7 @@
 
   let w, h, portrait, paper, heroX, heroY;
   let selected = -1, current = 0, hover = -1, drag, dragged = false;
-  const anchor = 18;
+  const anchor = Math.round(18 * cards.length / 26);
   let offset = anchor, target = anchor, tiltX = 0, tiltY = 0, pitch = 0, yaw = 0;
   let scrubbing = false, wheelEnd, fullTimer, glide;
   let frame, last = 0;
@@ -129,7 +130,7 @@
       clearTimeout(wheelEnd);
       glide = null;
       scrubbing = false;
-      // Take the shortest route to the same slot, including across 25 → 01.
+      // Take the shortest route to the same slot, including across the loop boundary.
       const slot = anchor - (index < 0 ? current : index);
       target = slot + Math.round((offset-slot)/cards.length)*cards.length;
     }

@@ -2,7 +2,7 @@ const gallery=document.querySelector('#gallery');
 const viewer=document.querySelector('#viewer');
 let current=0;
 
-// Use the existing player as the first item in the shared work grid.
+// Use the existing player in the shared work grid.
 const filmSection=document.querySelector('#film');
 if(filmSection){
   const player=filmSection.querySelector('iframe');
@@ -50,6 +50,19 @@ if(filmSection){
     secondLink.textContent='Yonghe Temple / Clay_416';
     secondLink.setAttribute('aria-label','Open Yonghe Temple');
     gallery.append(secondFilm);
+    const shichahai=secondFilm.cloneNode(true);
+    shichahai.id='film-03-card';
+    shichahai.querySelectorAll('a').forEach(link=>{
+      link.href='film-03.html';
+      link.setAttribute('aria-label','Open 什刹海');
+    });
+    const poster=shichahai.querySelector('img');
+    poster.src='film-03-still-01.webp';
+    poster.alt='Drum Tower at dusk in Beijing';
+    poster.width=2660;
+    poster.height=2160;
+    shichahai.querySelector('h3 a').textContent='什刹海 / Clay_416';
+    gallery.prepend(shichahai);
     filmSection.remove();
   }
 }
