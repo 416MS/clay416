@@ -21,7 +21,10 @@ async function checkFilmLight(page,film,width) {
 
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   const player = page.locator('.film-player');
-  const lit = () => player.evaluate(el=>getComputedStyle(el,'::after').backdropFilter.includes('blur'));
+  const lit = () => player.evaluate(el=>{
+    const light = getComputedStyle(el,'::after');
+    return light.visibility==='visible' && light.opacity==='1' && light.backdropFilter.includes('blur');
+  });
   assert.equal(await lit(),false);
   await page.getByRole('button',{name:'Play film'}).click();
   await page.waitForFunction(()=>window.setFilmState !== undefined);
@@ -38,6 +41,7 @@ async function checkFilmLight(page,film,width) {
     await page.screenshot({path:`previews/${film}-${width}.png`});
   }
   // Reverse the bright half of the embedded frame. Sample the page outside both edges.
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
   const box = await player.boundingBox();
   const frame = page.frameLocator('.film-player iframe').locator('body');
   for (const direction of ['right','left']) {
@@ -60,10 +64,9 @@ async function checkFilmLight(page,film,width) {
       });
     },{data:png.toString('base64'),box});
     const [[r,g,b],dark] = direction==='right' ? [left,right] : [right,left];
-    console.log('Lighting',JSON.stringify({direction,left,right,innerLeft,innerRight,box}));
-    assert.ok(r>g && g>b && r>dark[0]+25);
-    assert.ok(dark[0]<5);
+    assert.ok(r>g && g>b && r>25 && dark[0]<5,JSON.stringify({direction,left,right}));
     assert.deepEqual(direction==='right'?innerLeft:innerRight,[255,255,255,255]);
+    assert.deepEqual(direction==='right'?innerRight:innerLeft,[0,0,0,255]);
   }
   await page.emulateMedia({colorScheme:'light'});
   assert.equal(await lit(),false);

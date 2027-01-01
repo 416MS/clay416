@@ -58,14 +58,15 @@
 
 @media(prefers-color-scheme:dark){
   .film-page{overflow-x:clip}
-  .film-player.has-ambience{
+  .film-player.is-playing{
     --spread:min(15vw,170px);
     --warm-light:blur(var(--spread)) grayscale(1) brightness(.48) sepia(1) saturate(2.5) hue-rotate(-12deg);
     /* Isolate the playing frame from the title and stills behind the glow. */
     overflow:visible;will-change:opacity;
   }
-  .film-player.has-ambience::after{
+  .film-player.is-playing::after{
     content:'';position:absolute;pointer-events:none;
+    opacity:0;visibility:hidden;transition:opacity .65s ease,visibility .65s;
     inset:calc(-3 * var(--spread));
     padding:calc(3 * var(--spread));
     -webkit-backdrop-filter:var(--warm-light);
@@ -75,5 +76,9 @@
     -webkit-mask-composite:xor;
     mask:linear-gradient(black 0 0) content-box,linear-gradient(black 0 0);
     mask-composite:exclude;
+  }
+  .film-player.has-ambience::after{opacity:1;visibility:visible}
+  @media(prefers-reduced-motion:reduce){
+    .film-player.is-playing::after{transition:none}
   }
 }
