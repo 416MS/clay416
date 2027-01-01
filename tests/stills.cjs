@@ -1,6 +1,53 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
+async function checkFilmLight(page,film,width) {
+  // Keep CI offline: play a still in the frame and send the YouTube state events.
+  const still = require('node:fs').readFileSync('dist/stills-small/'+film+'-still-01.jpg','base64');
+  await page.route('https://www.youtube.com/embed/**',route=>route.fulfill({
+    contentType:'text/html',
+    body:'<body style="margin:0;background:black"><img style="width:100%;height:100%;object-fit:contain" src="data:image/jpeg;base64,'+still+'"></body>'
+  }),{times:1});
+  await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({
+    contentType:'application/javascript',
+    body:`window.YT = {PlayerState:{PLAYING:1,BUFFERING:3},Player:class {
+      constructor(frame,{events}) {
+        window.setFilmState = data => events.onStateChange({data});
+        events.onReady({target:{getPlayerState:()=>-1}});
+      }
+    }};
+    window.onYouTubeIframeAPIReady();`
+  }),{times:1});
+
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  const player = page.locator('.film-player');
+  const lit = () => player.evaluate(el=>{
+    const glow = getComputedStyle(el,'::after');
+    return glow.content !== 'none' && glow.boxShadow !== 'none' && glow.opacity === '1';
+  });
+  assert.equal(await lit(),false);
+  await page.getByRole('button',{name:'Play film'}).click();
+  await page.waitForFunction(()=>window.setFilmState !== undefined);
+  const src = new URL(await player.locator('iframe').getAttribute('src'));
+  assert.equal(src.searchParams.get('enablejsapi'),'1');
+  assert.equal(src.searchParams.get('origin'),new URL(page.url()).origin);
+  assert.equal(await lit(),false);
+  for (const [state,expected] of [[1,true],[3,true],[2,false],[1,true]]) {
+    await page.evaluate(n=>window.setFilmState(n),state);
+    assert.equal(await lit(),expected);
+  }
+  if (process.env.GITHUB_ACTIONS) {
+    await page.frameLocator('.film-player iframe').locator('img').evaluate(img=>img.decode());
+    await page.screenshot({path:`previews/${film}-${width}.png`});
+  }
+  await page.emulateMedia({colorScheme:'light'});
+  assert.equal(await lit(),false);
+  await page.emulateMedia({colorScheme:'dark'});
+  assert.equal(await lit(),true);
+  await page.evaluate(()=>window.setFilmState(0));
+  assert.equal(await lit(),false);
+}
+
 async function checkTheme(page) {
   const toggle = page.locator('.menu-toggle');
   const menu = page.locator('#navigation');
@@ -240,10 +287,11 @@ async function checkTrack(page, width, height) {
       await page.waitForSelector('.contact-page');
       await page.evaluate(() => document.activeViewTransition?.finished);
       await checkTheme(page);
-      if (width===390) {
+      if (width===390 || width===1440) {
         for (const path of ['film-01','film-02','photography']) {
           await page.goto('http://127.0.0.1:4321/'+path+'.html');
           await checkTheme(page);
+          if (path.startsWith('film-')) await checkFilmLight(page,path,width);
         }
       }
       assert.deepEqual(errors,[]);
