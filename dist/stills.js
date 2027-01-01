@@ -71,7 +71,7 @@
   let selected = -1, current = 0, hover = -1, drag, dragged = false;
   const anchor = 18;
   let offset = anchor, target = anchor, tiltX = 0, tiltY = 0, pitch = 0, yaw = 0;
-  let scrubbing = false, wheelEnd, fullTimer;
+  let scrubbing = false, wheelEnd, fullTimer, glide;
   let frame, last = 0;
   function wake() {
     if (!frame) frame = requestAnimationFrame(render);
@@ -114,12 +114,12 @@
   function loadFull(delay) {
     clearTimeout(fullTimer);
     const index = selected;
-    if (index < 0 || (drag?.touch && dragged) || !cards[index].img.getAttribute('src').startsWith('stills-small/')) return;
+    if (index < 0 || glide || (drag?.touch && dragged) || !cards[index].img.getAttribute('src').startsWith('stills-small/')) return;
     fullTimer = setTimeout(() => {
       const full = new Image();
       full.src = stills[index].file;
       full.decode().then(() => {
-        if (selected === index && !(drag?.touch && dragged)) cards[index].img.src = full.src;
+        if (selected === index && !glide && !(drag?.touch && dragged)) cards[index].img.src = full.src;
       }).catch(() => {}); // Keep the preview if the full image is unavailable.
     }, delay);
   }
@@ -127,6 +127,7 @@
   function select(index, fromTrack = false) {
     if (!fromTrack) {
       clearTimeout(wheelEnd);
+      glide = null;
       scrubbing = false;
       // Take the shortest route to the same slot, including across 25 → 01.
       const slot = anchor - (index < 0 ? current : index);
@@ -135,7 +136,7 @@
     if (selected >= 0 && index >= 0 && selected !== index) {
       cards[index].open = cards[selected].open;
       cards[selected].open = 0;
-      if (!reduced.matches && !(fromTrack && drag?.touch)) dissolve(cards[selected],cards[index],fromTrack);
+      if (!reduced.matches && !(fromTrack && (drag?.touch || glide))) dissolve(cards[selected],cards[index],fromTrack);
     } else if (index < 0) {
       stage.querySelectorAll('.outgoing').forEach(layer=>layer.remove());
     }
@@ -173,11 +174,23 @@
       wake();
       return goal+(value-goal)*Math.exp(-dt/duration);
     }
-    offset = drag?.touch && scrubbing ? target : ease(offset,target,scrubbing ? 50 : 145);
+    if (glide) {
+      const p = reduced.matches ? 1 : Math.max(0,Math.min(1,(now-glide.start)/glide.duration));
+      offset = target + (glide.from-target)*(1-p)**3;
+      if (p < 1) wake();
+    } else {
+      offset = drag?.touch && scrubbing ? target : ease(offset,target,scrubbing ? 50 : 145);
+    }
     if (scrubbing) {
       const index = wrap(anchor - Math.round(offset));
       if (index !== selected) select(index,true);
-      if (!drag && offset === target && Number.isInteger(target)) scrubbing = false;
+      if (!drag && offset === target && Number.isInteger(target)) {
+        scrubbing = false;
+        if (glide) {
+          glide = null;
+          loadFull(80);
+        }
+      }
     }
     pitch = ease(pitch,tiltX,110);
     yaw = ease(yaw,tiltY,110);
@@ -235,9 +248,21 @@
     target = Math.round(target);
     wake();
   }
+  function releaseTouch(now) {
+    // Measure speed in prints/ms. Let a pause before release cancel the flick.
+    const idle = Math.max(0,now-drag.time-24);
+    const speed = drag.velocity * Math.max(0,1-idle/80);
+    const travel = reduced.matches || Math.abs(speed)<.003 ? 0 : Math.max(-7,Math.min(7,speed*190));
+    const from = target;
+    target = Math.round(from + travel);
+    // Match the initial slope of the cubic to the finger, then settle on a whole print.
+    const duration = travel ? Math.min(800,Math.max(180,3*Math.abs((target-from)/speed))) : 180;
+    glide = {from,start:now,duration};
+  }
   stage.addEventListener('wheel', e => {
     if (e.ctrlKey || drag) return;
     e.preventDefault();
+    if (glide) { glide = null; target = offset; }
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     scrubbing = true;
     target -= Math.max(-2,Math.min(2,delta*(e.deltaMode ? .32 : .012)));
@@ -250,7 +275,10 @@
     const button = e.target.closest('button');
     dragged = false;
     clearTimeout(wheelEnd);
-    drag = {touch:e.pointerType === 'touch',x:e.clientX,y:e.clientY,offset:target,button,hero:button === cards[selected]?.button};
+    const caught = !!glide;
+    if (caught) { glide = null; target = offset; }
+    drag = {touch:e.pointerType === 'touch',x:e.clientX,y:e.clientY,offset:target,
+      button,hero:button === cards[selected]?.button,caught,time:e.timeStamp,velocity:0};
     (button || stage).setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', e => {
@@ -267,7 +295,15 @@
       if (dragged) {
         scrubbing = true;
         const delta = portrait ? x-y*.45 : y-x*.5;
-        target = drag.offset + (drag.hero ? x / Math.max(76,paper*.34) : delta / Math.max(44,w*.05));
+        const next = drag.offset + (drag.hero ? x / Math.max(76,paper*.34) : delta / Math.max(44,w*.05));
+        if (drag.touch) {
+          const dt = Math.max(1,e.timeStamp-drag.time);
+          const speed = (next-target)/dt;
+          if (speed*drag.velocity < 0) drag.velocity = 0;
+          drag.velocity += (speed-drag.velocity)*(1-Math.exp(-dt/42));
+          drag.time = e.timeStamp;
+        }
+        target = next;
         wake();
       }
     } else if (e.pointerType === 'mouse') {
@@ -282,10 +318,11 @@
     const touch = drag.touch;
     if (dragged && !drag.hero && drag.button && Math.hypot(e.clientX-heroX,e.clientY-heroY)<paper*.52)
       select(cards.findIndex(c=>c.button===drag.button));
-    else if (dragged) snap();
+    else if (touch && dragged) releaseTouch(e.timeStamp);
+    else if (dragged || drag.caught) { dragged = true; snap(); }
     else if (!drag.button) select(-1);
     drag = null;
-    if (touch && dragged) loadFull(120);
+    if (touch && dragged && !glide) loadFull(120);
     wake();
   });
   stage.addEventListener('pointercancel', () => { drag = null; snap(); loadFull(120); });

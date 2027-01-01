@@ -103,8 +103,52 @@ async function checkSwipe(page) {
   const small = page.locator('.print.small').first();
   const full = page.locator('.print[aria-pressed=true]');
   assert(await small.evaluate(el=>el.offsetWidth) < await full.evaluate(el=>el.offsetWidth)*.35);
+  // Pausing on the destination before lifting should not add momentum.
+  await page.waitForTimeout(140);
   await touch('touchEnd');
-  await page.waitForFunction(()=>!document.querySelector('.outgoing'));
+  await page.waitForTimeout(240);
+  const count = () => page.locator('output').textContent();
+  assert.equal(await count(),'06 / 25');
+
+  const flick = async () => {
+    await touch('touchStart',320);
+    for (let x=298;x>=188;x-=22) await touch('touchMove',x);
+    await touch('touchEnd');
+  };
+  const frames = page.evaluate(()=>new Promise(resolve=>{
+    const gaps = [];
+    let start, last;
+    function sample(now) {
+      if (last) gaps.push(now-last);
+      start ??= now;
+      last = now;
+      if (now-start < 1100) return requestAnimationFrame(sample);
+      gaps.sort((a,b)=>a-b);
+      resolve({frames:gaps.length,p95:Math.round(gaps[Math.floor(gaps.length*.95)]),
+        over50ms:gaps.filter(gap=>gap>50).length});
+    }
+    requestAnimationFrame(sample);
+  }));
+  await flick();
+  // The drag moves three prints. The glide must move further, without stacking fades.
+  await page.waitForFunction(()=>parseInt(document.querySelector('output').textContent)>9,null,{timeout:2000});
+  assert.equal(await page.locator('.outgoing').count(),0);
+  const timing = await frames;
+  console.log('Swipe frame intervals (ms)',timing);
+  const settled = await count();
+  await page.waitForTimeout(160);
+  assert.equal(await count(),settled);
+
+  await flick();
+  await page.waitForTimeout(70);
+  await touch('touchStart',210);
+  const caught = await count();
+  await page.waitForTimeout(220);
+  assert.equal(await count(),caught);
+  await touch('touchEnd');
+  await page.waitForTimeout(300);
+  assert.equal(await count(),caught);
+  assert.equal(await page.locator('.print[aria-pressed=true]').count(),1);
 }
 
 async function checkTrack(page, width, height) {
