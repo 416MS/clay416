@@ -44,6 +44,7 @@
   const cards = stills.map(({file,label}, i) => {
     const button = document.createElement('button');
     button.className = 'print';
+    button.tabIndex = -1;
     button.setAttribute('aria-label', label);
     button.setAttribute('aria-pressed','false');
     button.innerHTML = '<span class="paper"><span class="exposure"><span class="image-well"><img draggable="false" alt=""></span></span></span><span class="back" aria-hidden="true"></span>';
@@ -83,12 +84,11 @@
     heroX = w * (portrait ? .5 : .25);
     heroY = portrait ? (82+.61*h)/2 : Math.max(.502*h, .5*h+12);
     stage.style.setProperty('--paper', paper+'px');
+    cards.forEach(card => { card.parked = false; });
     wake();
   }
 
   function dissolve(from, to, fromTrack) {
-    const touch = fromTrack && drag?.touch;
-    if (touch) from.face.querySelectorAll('.outgoing').forEach(layer=>layer.remove());
     const fading = from.face.querySelectorAll('.outgoing');
     const previous = from.face.firstElementChild;
     const thumbnail = previous.cloneNode(true);
@@ -100,7 +100,7 @@
     for (const layer of fading) {
       for (const fade of layer.getAnimations()) fade.playbackRate = 2;
     }
-    const duration = touch ? 110 : fromTrack ? (fading.length ? 210 : 420) : 680;
+    const duration = fromTrack ? (fading.length ? 210 : 420) : 680;
     previous.animate([{opacity:1},{opacity:0}],{
       duration, easing:'cubic-bezier(.37,.06,.23,1)',fill:'forwards'
     }).onfinish = () => previous.remove();
@@ -114,7 +114,7 @@
   function loadFull(delay) {
     clearTimeout(fullTimer);
     const index = selected;
-    if (index < 0 || (drag?.touch && dragged)) return;
+    if (index < 0 || (drag?.touch && dragged) || !cards[index].img.getAttribute('src').startsWith('stills-small/')) return;
     fullTimer = setTimeout(() => {
       const full = new Image();
       full.src = stills[index].file;
@@ -135,17 +135,17 @@
     if (selected >= 0 && index >= 0 && selected !== index) {
       cards[index].open = cards[selected].open;
       cards[selected].open = 0;
-      if (!reduced.matches) dissolve(cards[selected],cards[index],fromTrack);
+      if (!reduced.matches && !(fromTrack && drag?.touch)) dissolve(cards[selected],cards[index],fromTrack);
     } else if (index < 0) {
       stage.querySelectorAll('.outgoing').forEach(layer=>layer.remove());
     }
+    if (selected >= 0) cards[selected].button.setAttribute('aria-pressed','false');
+    cards[current].button.tabIndex = -1;
     selected = index;
     if (index >= 0) current = index;
     loadFull(fromTrack ? 120 : 0);
-    cards.forEach(({button},i) => {
-      button.setAttribute('aria-pressed',String(i === selected));
-      button.tabIndex = i === current ? 0 : -1;
-    });
+    if (selected >= 0) cards[selected].button.setAttribute('aria-pressed','true');
+    cards[current].button.tabIndex = 0;
     counter.textContent = number(current+1)+' / '+number(cards.length);
     tiltX = tiltY = 0;
     wake();
@@ -195,7 +195,13 @@
       const width = Math.min(size*w/100,h*(portrait ? .17 : .28));
       const dx = x*w/100*r+heroX*k;
       const dy = y*h/100*r+heroY*k-4*k*r*paper*.13;
-      const scale = width/paper*(1+.08*card.lift)*r+k;
+      // Rasterize touch thumbnails at a fraction of the full print size.
+      const small = coarse.matches && k === 0 && i !== selected;
+      if (card.small !== small) {
+        button.classList.toggle('small',small);
+        card.small = small;
+      }
+      const scale = (width/paper*(1+.08*card.lift)*r+k)*(small ? 3 : 1);
       // Project one flat sheet, switching faces as it turns edge-on.
       const angle = turn*r+yaw*k;
       const reverse = Math.abs(angle)>90;
@@ -214,13 +220,12 @@
         const turnRad = rotation*Math.PI/180;
         const facing = Math.max(0,Math.cos(turnRad-Math.atan2(lx,ly)));
         const strength = facing/(1+6*lx*lx+5*ly*ly);
-        card.light.style.opacity = Math.min(1,1.65*strength).toFixed(2);
-        card.light.style.transform = 'translateX('+Math.round(75*lx-22*Math.sin(turnRad))+'%)';
+        card.light.style.opacity = Math.min(1,1.5*strength).toFixed(2);
       }
-      button.style.setProperty('--lift',(-42*card.lift*r)+'%');
+      if (!coarse.matches) button.style.setProperty('--lift',(-42*card.lift*r)+'%');
       button.style.zIndex = i === selected ? 100 : k > .04 ? 80 : Math.round(1+2*t);
       button.style.transform = 'translate3d('+dx+'px,'+dy+'px,0) translate(-50%,-50%) scale('+scale+') '+
-        'perspective(1600px) rotateZ('+(roll*r-12*k*r)+'deg) skewX('+shear*r+'deg) '+
+        'perspective('+(small ? 1600/3 : 1600)+'px) rotateZ('+(roll*r-12*k*r)+'deg) skewX('+shear*r+'deg) '+
         'rotateX('+(pitch*k-10*r)+'deg) rotateY('+rotation+'deg)';
       if (k === 0 && !img.getAttribute('src').startsWith('stills-small/')) img.src = 'stills-small/'+stills[i].file;
     });
@@ -254,7 +259,10 @@
       const x = e.clientX-drag.x, y = e.clientY-drag.y;
       if (!dragged && Math.hypot(x,y)>7) {
         dragged = true;
-        if (drag.touch) clearTimeout(fullTimer);
+        if (drag.touch) {
+          clearTimeout(fullTimer);
+          stage.querySelectorAll('.outgoing').forEach(layer=>layer.remove());
+        }
       }
       if (dragged) {
         scrubbing = true;

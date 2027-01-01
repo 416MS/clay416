@@ -6,7 +6,9 @@ async function checkTheme(page) {
   const menu = page.locator('#navigation');
   for (const [scheme,background] of [['dark','rgb(0, 0, 0)'],['light','rgb(250, 249, 247)']]) {
     await page.emulateMedia({colorScheme:scheme});
-    assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),background);
+    const stills = await page.locator('#prints').count();
+    const surface = stills && scheme==='dark' ? 'rgb(27, 24, 21)' : background;
+    assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor),surface);
     if (await toggle.isVisible()) {
       await toggle.click();
       await menu.waitFor({state:'visible'});
@@ -17,7 +19,7 @@ async function checkTheme(page) {
       await page.keyboard.press('Escape');
       await menu.waitFor({state:'hidden'});
     }
-    if (await page.locator('#prints').count()) {
+    if (stills) {
       const light = await page.locator('main').evaluate(el=>getComputedStyle(el).backgroundImage);
       assert.equal(light.includes('radial-gradient'),scheme==='dark');
       assert.equal(await page.locator('.paper img').first().evaluate(el=>getComputedStyle(el).filter),'none');
@@ -26,7 +28,8 @@ async function checkTheme(page) {
       const back = page.locator('.print.reverse').first();
       assert.equal(await back.locator('.back').isVisible(),true);
       assert.equal(await back.locator('.paper').isVisible(),false);
-      assert.notEqual(await back.locator('.back').evaluate(el=>getComputedStyle(el).maskImage),'none');
+      const touch = await page.evaluate(()=>matchMedia('(pointer: coarse)').matches);
+      assert.equal(await back.locator('.back').evaluate(el=>getComputedStyle(el).maskImage==='none'),touch);
     }
     for (const dialog of await page.locator('dialog').all())
       assert.equal(await dialog.evaluate(el=>getComputedStyle(el).backgroundColor),background);
@@ -40,16 +43,20 @@ async function checkSwipe(page) {
     type,touchPoints:x ? [{x,y:610}] : []
   });
   const reflection = page.locator('.print').nth(3).locator('.reflection');
-  const light = () => reflection.evaluate(el=>[el.style.transform,el.style.opacity]);
+  const light = () => reflection.evaluate(el=>el.style.opacity);
   await page.waitForFunction(()=>document.querySelector('.reflection').style.opacity);
   const before = await light();
   await touch('touchStart',340);
   for (let x=320;x>=120;x-=20) {
     await touch('touchMove',x);
-    assert(await page.locator('.outgoing').count() <= 1);
+    assert.equal(await page.locator('.outgoing').count(),0);
   }
   await page.waitForFunction(()=>document.querySelector('output').textContent==='06 / 25');
-  assert.notDeepEqual(await light(),before);
+  assert.notEqual(await light(),before);
+  assert.equal(await page.locator('.print[tabindex="0"]').count(),1);
+  const small = page.locator('.print.small').first();
+  const full = page.locator('.print[aria-pressed=true]');
+  assert(await small.evaluate(el=>el.offsetWidth) < await full.evaluate(el=>el.offsetWidth)*.35);
   await touch('touchEnd');
   await page.waitForFunction(()=>!document.querySelector('.outgoing'));
 }
