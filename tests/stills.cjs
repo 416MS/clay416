@@ -1,6 +1,15 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
+async function checkShichahaiTitle(title) {
+  const style = await title.evaluate(async el=>{
+    const css = getComputedStyle(el);
+    const faces = await document.fonts.load(css.fontWeight+' '+css.fontSize+' '+css.fontFamily,el.textContent);
+    return [faces[0]?.family,css.fontWeight,parseFloat(css.letterSpacing)/parseFloat(css.fontSize)];
+  });
+  assert.deepEqual(style,['Noto Serif SC','500',.05]);
+}
+
 async function checkFilmLight(page,film,width) {
   // Keep CI offline: play a still in the frame and send the YouTube state events.
   const extension = film==='film-03' ? 'webp' : 'jpg';
@@ -290,6 +299,9 @@ async function checkTrack(page, width, height) {
       const card = page.locator('#film-03-card');
       assert.deepEqual(await card.locator('a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),['film-03.html','film-03.html']);
       await card.locator('img').evaluate(img=>img.decode());
+      await checkShichahaiTitle(card.locator('h3 span'));
+      if (process.env.GITHUB_ACTIONS && width===390)
+        await card.screenshot({path:'previews/shichahai-card.png'});
       await checkTheme(page);
       if(width<768) await page.locator('.menu-toggle').click();
       await page.getByRole('link',{name:'Stills',exact:true}).click();
@@ -327,7 +339,7 @@ async function checkTrack(page, width, height) {
           if (path==='film-03') {
             await page.emulateMedia({reducedMotion:'reduce'});
             assert.equal(await page.locator('h1').textContent(),'什刹海');
-            await page.evaluate(()=>document.fonts.ready);
+            await checkShichahaiTitle(page.locator('h1'));
             assert.equal(await page.locator('iframe').getAttribute('data-src'),'https://www.youtube.com/embed/sko5taHRwlI?si=jfAh0fEgglH1tYJL');
             assert.equal(await page.locator('.still-open').count(),6);
             await page.locator('.still img').evaluateAll(images=>Promise.all(images.map(img=>img.decode())));
