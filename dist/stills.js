@@ -7,11 +7,12 @@
   const coarse = matchMedia('(pointer: coarse)');
   const menu = document.querySelector('#navigation');
   const number = n => String(n).padStart(2, '0');
-  const series = (prefix, count, title, extension = '.jpg') => Array.from({length: count}, (_, i) =>
-    ({file: prefix + number(i + 1) + extension, label: title + ' · ' + number(i + 1)}));
+  const series = (prefix, count, title, extension = '.jpg', first = 1) => Array.from({length: count}, (_, i) =>
+    ({file: prefix + number(i + first) + extension, label: title + ' · ' + number(i + first)}));
   const stills = [
     ...series('film-03-still-', 6, '什刹海', '.webp'),
     ...series('film-02-still-', 7, 'Yonghe Temple'),
+    ...series('film-02-still-', 4, 'Yonghe Temple', '.webp', 8),
     ...series('photo-', 9, 'Blue Vinyl'),
     ...series('film-01-still-', 9, 'Create a unique perfume')
   ];

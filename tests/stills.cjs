@@ -151,7 +151,7 @@ async function checkArrowTargets(page) {
   const middle = await counter.boundingBox();
   const client = await page.context().newCDPSession(page);
   const scale = await page.evaluate(()=>visualViewport.scale);
-  for (const [name,sign,expected] of [['Previous still',-1,'30 / 31'],['Next still',1,'01 / 31']]) {
+  for (const [name,sign,expected] of [['Previous still',-1,'34 / 35'],['Next still',1,'01 / 35']]) {
     const button = page.getByLabel(name);
     const target = await button.boundingBox();
     const arrow = await button.locator('svg').boundingBox();
@@ -190,7 +190,7 @@ async function checkSwipe(page) {
     await touch('touchMove',x);
     assert.equal(await page.locator('.outgoing').count(),0);
   }
-  await page.waitForFunction(()=>document.querySelector('output').textContent==='06 / 31');
+  await page.waitForFunction(()=>document.querySelector('output').textContent==='06 / 35');
   assert.notEqual(await light(),before);
   assert.equal(await page.locator('.print[tabindex="0"]').count(),1);
   const small = page.locator('.print.small').first();
@@ -201,7 +201,7 @@ async function checkSwipe(page) {
   await touch('touchEnd');
   await page.waitForTimeout(240);
   const count = () => page.locator('output').textContent();
-  assert.equal(await count(),'06 / 31');
+  assert.equal(await count(),'06 / 35');
 
   const flick = async () => {
     await touch('touchStart',320);
@@ -249,7 +249,7 @@ async function checkTrack(page, width, height) {
   const waitForFrame = n => page.waitForFunction(index => {
     const prints = document.querySelectorAll('.print');
     return prints[index].getAttribute('aria-pressed')==='true' &&
-      document.querySelector('output').textContent === String(index+1).padStart(2,'0')+' / 31';
+      document.querySelector('output').textContent === String(index+1).padStart(2,'0')+' / 35';
   },n,{timeout:3500});
   const x = width*(portrait ? .63 : .64), y = height*(portrait ? .74 : .56);
   await page.mouse.move(x,y);
@@ -266,14 +266,14 @@ async function checkTrack(page, width, height) {
   const ratio = () => hero.evaluate(print=>print.offsetHeight/print.offsetWidth);
   const initialRatio = await ratio();
   await page.mouse.wheel(0,-85);
-  await waitForFrame(30);
+  await waitForFrame(34);
   assert.equal(await ratio(),initialRatio);
   if (motion) await dissolve.first().waitFor({state:'attached',timeout:1000});
   else assert.equal(await dissolve.count(),0);
   await page.mouse.wheel(0,85);
   await waitForFrame(0);
   await page.waitForFunction(()=>!document.querySelector('.outgoing'),null,{timeout:1500});
-  assert.equal(await page.locator('.print img').count(),31);
+  assert.equal(await page.locator('.print img').count(),35);
   await page.waitForFunction(()=>{
     const image = document.querySelector('.print[aria-pressed=true] img');
     return image.complete && image.naturalWidth>0 && new URL(image.src).pathname==='/film-03-still-01.webp';
@@ -307,7 +307,11 @@ async function checkTrack(page, width, height) {
       await page.getByRole('link',{name:'Stills',exact:true}).click();
       await page.waitForSelector('.print[aria-pressed=true]');
       await page.evaluate(() => document.activeViewTransition?.finished);
-      assert.equal(await page.locator('.print').count(),31);
+      assert.equal(await page.locator('.print').count(),35);
+      const newPrints = page.locator('.print[aria-label^="Yonghe Temple"] img');
+      assert.equal(await newPrints.count(),11);
+      assert.deepEqual(await newPrints.evaluateAll(imgs=>imgs.slice(7).map(img=>img.getAttribute('src'))),
+        ['08','09','10','11'].map(n=>'stills-small/film-02-still-'+n+'.webp'));
       await page.waitForFunction(() => [...document.querySelectorAll('.print img')].every(img=>img.naturalWidth>0));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       await checkTheme(page);
@@ -319,9 +323,9 @@ async function checkTrack(page, width, height) {
       }
       await checkTrack(page,width,height);
       await page.getByLabel('Previous still').click();
-      assert.equal(await page.locator('output').textContent(),'31 / 31');
+      assert.equal(await page.locator('output').textContent(),'35 / 35');
       await page.keyboard.press('ArrowRight');
-      assert.equal(await page.locator('output').textContent(),'01 / 31');
+      assert.equal(await page.locator('output').textContent(),'01 / 35');
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('.print[aria-pressed=true]').count(),0);
       assert.equal(await page.locator('.outgoing').count(),0);
@@ -336,6 +340,26 @@ async function checkTrack(page, width, height) {
         for (const path of ['film-01','film-02','film-03','photography']) {
           await page.goto('http://127.0.0.1:4321/'+path+'.html');
           await checkTheme(page);
+          if (path==='film-02') {
+            await page.emulateMedia({reducedMotion:'reduce'});
+            assert.equal(await page.locator('.still-open').count(),11);
+            const additions = page.locator('.still img[src$=".webp"]');
+            assert.deepEqual(await additions.evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
+              await img.decode();
+              return [img.naturalWidth,img.naturalHeight];
+            }))),Array(4).fill([2750,2160]));
+            if (process.env.GITHUB_ACTIONS)
+              await page.locator('.film-stills').screenshot({path:`previews/yonghe-${width}.png`});
+            await page.locator('#still-08 button').click();
+            for (const n of ['08','09','10','11']) {
+              if (n!=='08') await page.keyboard.press('ArrowRight');
+              await page.locator('dialog img[src$="/film-02-still-'+n+'.webp"]').waitFor();
+            }
+            await page.keyboard.press('ArrowRight');
+            await page.locator('dialog img[src$="/film-02-still-01.jpg"]').waitFor();
+            await page.keyboard.press('Escape');
+            await page.locator('dialog[open]').waitFor({state:'detached'});
+          }
           if (path==='film-03') {
             await page.emulateMedia({reducedMotion:'reduce'});
             assert.equal(await page.locator('h1').textContent(),'什刹海');
