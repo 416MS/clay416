@@ -16,3 +16,9 @@ jobs:
       - run: |
           python3 preview.py &
           node tests/stills.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stills-previews
+          path: previews/*.png
+          retention-days: 7
+          if-no-files-found: error

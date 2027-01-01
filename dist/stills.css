@@ -52,23 +52,13 @@
   mask-composite:intersect;
 }
 .print .back{
-  --rim:linear-gradient(115deg,#cdcac1,#e6e3da 60%,#b4afa5);
-  background:var(--grain),var(--rim);
-  box-shadow:inset 0 1px #fff5,inset 0 -2px #403a3259,0 7px 22px #18151038;
-}
-.print .back::before{
-  content:'';position:absolute;inset:4.5% 0 11%;
-  mask-image:linear-gradient(transparent,black var(--edge-y),black calc(100% - var(--edge-y)),transparent);
-  background:radial-gradient(ellipse 110% 90% at 30% 112%,#fff0cd14,transparent),
-    linear-gradient(125deg,#161719bf,#252527bd 44%,#131416cf),var(--grain),#202122;
-  box-shadow:inset 0 2px 5px #0009,0 1px #fff6;
+  background:#292829 url("print-back.webp") center/100% 100% no-repeat;
+  box-shadow:0 1px #948d80,0 3px 8px #231f1930,0 9px 18px -6px #18151030;
 }
 .print .back::after{
-  content:'Clay_416';position:absolute;bottom:2.5%;left:2%;right:2%;height:6%;
-  display:flex;align-items:center;justify-content:flex-end;padding-right:3%;
-  font:400 calc(var(--paper)*.044)/1 "Space Mono",monospace;letter-spacing:.035em;
-  color:transparent;text-shadow:0 0 calc(var(--paper)*.0025) #22211ee6;
-  border-block:1px solid #19171540;box-shadow:0 1px #ffffff52,inset 0 1px #ffffff38;
+  content:'Clay_416';position:absolute;right:5%;bottom:4.5%;
+  font:400 calc(var(--paper)*.046)/1 "Space Mono",monospace;letter-spacing:.06em;
+  color:#39342cb8;text-shadow:0 1px #fff4;
 }
 .print[aria-pressed=true]{cursor:zoom-out}
 .print[aria-pressed=true] .paper{box-shadow:0 1px 0 #a29d92,0 3px 6px #211b131a,0 22px 36px -12px #211b1330}
@@ -85,7 +75,10 @@
     opacity:.016;mask-image:radial-gradient(ellipse 90% 84% at 50% 110%,black 50%,transparent);
   }
   .print .paper{--stock:linear-gradient(148deg,#777774,#a29e94 75%,#89857c)}
-  .print .back{--rim:linear-gradient(140deg,#696969,#9d998f 73%,#716c64)}
+  .print .back{
+    background-image:linear-gradient(145deg,#08090b66,#15110d38),url("print-back.webp");
+  }
+  .print .back::after{color:#1c1915b8;text-shadow:0 1px #fff2}
   .print .paper,.print .back,.print[aria-pressed=true] .paper{
     box-shadow:0 1px #494640,0 -2px 5px #0005,0 -12px 26px -5px #0008;
   }
@@ -121,7 +114,7 @@
 }
 
 .print.small{width:calc(var(--paper) / 3)}
-.print.small :is(.paper,.image-well,.back),.print.small .back::before{mask-image:none}
+.print.small :is(.paper,.image-well,.back){mask-image:none}
 .print.small .paper,.print.small .back{translate:none;box-shadow:0 3px 7px #0003}
 .print.small .exposure{background:var(--stock)}
 .print.small .back::after{font-size:calc(var(--paper)*.015)}

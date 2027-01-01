@@ -28,6 +28,24 @@ async function checkTheme(page) {
       const back = page.locator('.print.reverse').first();
       assert.equal(await back.locator('.back').isVisible(),true);
       assert.equal(await back.locator('.paper').isVisible(),false);
+      const stock = back.locator('.back');
+      assert.match(await stock.evaluate(el=>getComputedStyle(el).backgroundImage),/print-back\.webp/);
+      await stock.evaluate(async el => {
+        const texture = new Image();
+        texture.src = 'print-back.webp';
+        await texture.decode();
+        await document.fonts.ready;
+      });
+      if (process.env.GITHUB_ACTIONS && page.viewportSize().width === 1440) {
+        await page.screenshot({path:`previews/stills-${scheme}.png`});
+        const closeup = await page.addStyleTag({content:
+          '.print.preview-back {transform:none!important;left:25%;top:15%;z-index:101!important}'
+        });
+        await back.evaluate(el=>el.classList.add('preview-back'));
+        await stock.screenshot({path:`previews/print-back-${scheme}.png`});
+        await back.evaluate(el=>el.classList.remove('preview-back'));
+        await closeup.evaluate(el=>el.remove());
+      }
       const touch = await page.evaluate(()=>matchMedia('(pointer: coarse)').matches);
       assert.equal(await back.locator('.back').evaluate(el=>getComputedStyle(el).maskImage==='none'),touch);
     }
