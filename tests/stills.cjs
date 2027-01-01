@@ -334,7 +334,7 @@ async function checkTrack(page, width, height) {
             await page.locator('.still-open').first().click();
             await page.locator('dialog[open]').waitFor();
             await page.keyboard.press('ArrowLeft');
-            await page.locator('dialog img[src="film-03-still-06.webp"]').waitFor();
+            await page.locator('dialog img[src$="/film-03-still-06.webp"]').waitFor();
             await page.keyboard.press('Escape');
             await page.locator('dialog[open]').waitFor({state:'detached'});
           }
