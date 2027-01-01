@@ -21,10 +21,7 @@ async function checkFilmLight(page,film,width) {
 
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   const player = page.locator('.film-player');
-  const lit = () => player.evaluate(el=>{
-    const glow = getComputedStyle(el,'::after');
-    return glow.content !== 'none' && glow.boxShadow !== 'none' && glow.opacity === '1';
-  });
+  const lit = () => player.evaluate(el=>getComputedStyle(el).filter.includes('#film-ambient'));
   assert.equal(await lit(),false);
   await page.getByRole('button',{name:'Play film'}).click();
   await page.waitForFunction(()=>window.setFilmState !== undefined);
@@ -39,6 +36,29 @@ async function checkFilmLight(page,film,width) {
   if (process.env.GITHUB_ACTIONS) {
     await page.frameLocator('.film-player iframe').locator('img').evaluate(img=>img.decode());
     await page.screenshot({path:`previews/${film}-${width}.png`});
+  }
+  // Reverse the bright half of the embedded frame. Sample the page outside both edges.
+  const box = await player.boundingBox();
+  const frame = page.frameLocator('.film-player iframe').locator('body');
+  for (const direction of ['right','left']) {
+    await frame.evaluate((body,dir)=>{
+      body.replaceChildren();
+      body.style.background = 'linear-gradient(to '+dir+',white 50%,black 50%)';
+    },direction);
+    const png = await page.screenshot();
+    const [left,right] = await page.evaluate(async ({data,box})=>{
+      const image = new Image();
+      image.src = 'data:image/png;base64,'+data;
+      await image.decode();
+      const ctx = document.createElement('canvas').getContext('2d');
+      const y = Math.floor(box.y+box.height/2);
+      return [box.x-15,box.x+box.width+15].map(x=>{
+        ctx.drawImage(image,Math.floor(x),y,1,1,0,0,1,1);
+        return [...ctx.getImageData(0,0,1,1).data];
+      });
+    },{data:png.toString('base64'),box});
+    const [[r,g,b],dark] = direction==='right' ? [left,right] : [right,left];
+    assert.ok(r>g && g>b && r>dark[0]+25,JSON.stringify({direction,left,right}));
   }
   await page.emulateMedia({colorScheme:'light'});
   assert.equal(await lit(),false);

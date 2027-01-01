@@ -57,16 +57,5 @@
 @media(prefers-reduced-motion:reduce){.film-poster,.film-poster>img,.film-poster-play{transition:none}}
 
 @media(prefers-color-scheme:dark){
-  .film-screen .film-player{overflow:visible}
-  .film-player::after{
-    content:'';position:absolute;inset:0;pointer-events:none;
-    box-shadow:0 0 min(4vw,44px) #ffbf7b21,
-      0 min(4vw,44px) min(13vw,150px) #e68c4545,
-      0 0 min(22vw,240px) #d8904a18;
-    opacity:0;transition:opacity .85s ease;
-  }
-  .film-player.has-ambience::after{opacity:1}
-  @media(prefers-reduced-motion:reduce){
-    .film-player::after{transition:none}
-  }
+  .film-player.has-ambience{filter:url("#film-ambient")}
 }
