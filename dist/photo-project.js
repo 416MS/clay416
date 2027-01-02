@@ -9,9 +9,8 @@ photos.forEach((photo, index) => {
   const button = document.createElement('button');
   button.setAttribute('aria-label', `View ${photo.title}`);
   const image = document.createElement('img');
-  image.src = photo.url;
+  setGridImage(image, photo.url, index === 0);
   image.alt = photo.alt;
-  image.loading = 'lazy';
   image.width = 1600;
   image.height = 1067;
   button.append(image);
@@ -43,7 +42,7 @@ photos.forEach((photo, index) => {
 function show(index) {
   current = (index + photos.length) % photos.length;
   const photo = photos[current];
-  document.querySelector('#large-image').src = photo.url;
+  document.querySelector('#large-image').src = new URL(photo.url, 'https://clay416film.com/');
   document.querySelector('#large-image').alt = photo.alt;
   document.querySelector('#caption').textContent = `${photo.title} — Clay_416 · ${current + 1} / ${photos.length}`;
 }

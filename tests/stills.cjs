@@ -1,6 +1,21 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
+async function checkImages(page, selector, count) {
+  const previews = page.locator(selector);
+  assert.equal(await previews.count(),count);
+  const urls = await previews.evaluateAll(images=>Promise.all(images.map(async img=>{
+    img.loading = 'eager';
+    await img.decode();
+    return new URL(img.currentSrc).pathname;
+  })));
+  for (const url of urls) assert.match(url,/^\/web\/(720|1086|1280|1920)\/.+\.webp$/);
+  const originals = await page.evaluate(()=>performance.getEntriesByType('resource')
+    .map(entry=>new URL(entry.name).pathname)
+    .filter(path=>/^\/(film-\d+-(still-|cover)|photo-\d|contact-portrait|embed\/)/.test(path)));
+  assert.deepEqual(originals,[]);
+}
+
 async function checkShichahaiTitle(title) {
   const style = await title.evaluate(async el=>{
     const css = getComputedStyle(el);
@@ -276,13 +291,25 @@ async function checkTrack(page, width, height) {
   assert.equal(await page.locator('.print img').count(),35);
   await page.waitForFunction(()=>{
     const image = document.querySelector('.print[aria-pressed=true] img');
-    return image.complete && image.naturalWidth>0 && new URL(image.src).pathname==='/film-03-still-01.webp';
+    return image.complete && image.naturalWidth>0 && /^\/web\/(720|1280)\/film-03-still-01\.webp$/.test(new URL(image.src).pathname);
   });
 }
 
 (async () => {
   const browser = await chromium.launch({channel:'chrome'});
   try {
+    const retina = await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true});
+    await retina.route('https://**/*',route=>route.abort());
+    await retina.goto('http://127.0.0.1:4321/index.html');
+    await checkImages(retina,'#gallery img[srcset]',3);
+    assert.deepEqual(await retina.locator('#gallery img[srcset]').evaluateAll(images=>
+      images.map(img=>new URL(img.currentSrc).pathname)),[
+      '/web/1280/film-03-still-01.webp','/web/1280/film-02-cover.webp','/web/1280/photo-01.webp'
+    ]);
+    await retina.goto('http://127.0.0.1:4321/stills.html');
+    await retina.waitForFunction(()=>document.querySelector('.print[aria-pressed=true] img')?.src.endsWith('/web/1280/film-03-still-01.webp'));
+    await retina.close();
+    console.log('390x844 @3x responsive images passed');
     for (const [width,height] of [[320,568],[390,844],[430,932],[844,390],[1440,900]]) {
       const page = await browser.newPage({viewport:{width,height}, hasTouch:width===390, reducedMotion:width===320?'reduce':'no-preference'});
       const errors = [];
@@ -298,7 +325,7 @@ async function checkTrack(page, width, height) {
       assert.equal(await page.locator('#gallery > figure').count(),4);
       const card = page.locator('#film-03-card');
       assert.deepEqual(await card.locator('a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),['film-03.html','film-03.html']);
-      await card.locator('img').evaluate(img=>img.decode());
+      await checkImages(page,'#gallery img[srcset]',3);
       await checkShichahaiTitle(card.locator('h3 span'));
       if (process.env.GITHUB_ACTIONS && width===390)
         await card.screenshot({path:'previews/shichahai-card.png'});
@@ -334,19 +361,30 @@ async function checkTrack(page, width, height) {
       if(width<768) await page.locator('.menu-toggle').click();
       await page.getByRole('link',{name:'Contact',exact:true}).click();
       await page.waitForSelector('.contact-page');
+      await checkImages(page,'.contact-portrait img',1);
       await page.evaluate(() => document.activeViewTransition?.finished);
       await checkTheme(page);
       if (width===390 || width===1440) {
         for (const path of ['film-01','film-02','film-03','photography']) {
           await page.goto('http://127.0.0.1:4321/'+path+'.html');
           await checkTheme(page);
+          if (path==='photography') {
+            await checkImages(page,'#gallery img',9);
+            await page.locator('#gallery button').first().click();
+            await page.locator('dialog[open] img[src$="/photo-01.jpg"]').waitFor();
+            await page.keyboard.press('Escape');
+          } else {
+            await checkImages(page,'.film-poster img, .still img',{'film-01':10,'film-02':12,'film-03':7}[path]);
+          }
           if (path==='film-02') {
             await page.emulateMedia({reducedMotion:'reduce'});
             assert.equal(await page.locator('.still-open').count(),11);
             const additions = page.locator('.still img[src$=".webp"]');
             assert.deepEqual(await additions.evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
-              await img.decode();
-              return [img.naturalWidth,img.naturalHeight];
+              const original = new Image();
+              original.src = img.src;
+              await original.decode();
+              return [original.naturalWidth,original.naturalHeight];
             }))),Array(4).fill([2750,2160]));
             if (process.env.GITHUB_ACTIONS)
               await page.locator('.film-stills').screenshot({path:`previews/yonghe-${width}.png`});

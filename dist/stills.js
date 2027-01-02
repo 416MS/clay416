@@ -119,7 +119,8 @@
     if (index < 0 || glide || (drag?.touch && dragged) || !cards[index].img.getAttribute('src').startsWith('stills-small/')) return;
     fullTimer = setTimeout(() => {
       const full = new Image();
-      full.src = stills[index].file;
+      const width = paper * devicePixelRatio <= 720 ? 720 : 1280;
+      full.src = 'web/' + width + '/' + stills[index].file.replace(/\.jpg$/, '.webp');
       full.decode().then(() => {
         if (selected === index && !glide && !(drag?.touch && dragged)) cards[index].img.src = full.src;
       }).catch(() => {}); // Keep the preview if the full image is unavailable.

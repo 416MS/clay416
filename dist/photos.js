@@ -9,3 +9,13 @@ const photos = [
   {title:'Blue Texture I',alt:'Fine horizontal grooves across a blue record',author:'Clay_416',source:'#',url:'photo-08.jpg'},
   {title:'Blue Texture II',alt:'Diagonal grooves across a blue record',author:'Clay_416',source:'#',url:'photo-09.jpg'}
 ];
+
+function setGridImage(image, source, priority = false) {
+  const name = source.replace(/\.[^.]+$/, '.webp');
+  image.loading = priority ? 'eager' : 'lazy';
+  image.fetchPriority = priority ? 'high' : 'auto';
+  image.decoding = 'async';
+  image.sizes = '(max-width: 767px) 94vw, 30vw';
+  image.srcset = 'web/720/' + name + ' 720w, web/1280/' + name + ' 1280w';
+  image.src = 'web/720/' + name;
+}

@@ -14,6 +14,8 @@ if(filmSection){
     cover.href='film-01.html';
     cover.setAttribute('aria-label','Open Create a unique perfume.');
     const coverImage=document.createElement('img');
+    coverImage.loading='lazy';
+    coverImage.decoding='async';
     coverImage.src='https://i.ytimg.com/vi/zaw_0M2EOcA/maxresdefault.jpg';
     coverImage.alt='Create a unique perfume. by Clay_416';
     coverImage.width=1280;
@@ -39,7 +41,7 @@ if(filmSection){
     secondCover.removeAttribute('rel');
     secondCover.setAttribute('aria-label','Open Yonghe Temple');
     const secondImage=secondCover.querySelector('img');
-    secondImage.src='film-02-cover.png';
+    setGridImage(secondImage,'film-02-cover.png');
     secondImage.alt='Two children sitting in warm evening sunlight';
     secondImage.width=3548;
     secondImage.height=2878;
@@ -57,7 +59,7 @@ if(filmSection){
       link.setAttribute('aria-label','Open 什刹海');
     });
     const poster=shichahai.querySelector('img');
-    poster.src='film-03-still-01.webp';
+    setGridImage(poster,'film-03-still-01.webp',true);
     poster.alt='Drum Tower at dusk in Beijing';
     poster.width=2660;
     poster.height=2160;
@@ -75,7 +77,7 @@ projectCover.className='film-cover';
 projectCover.href='photography.html';
 projectCover.setAttribute('aria-label','Open Blue Vinyl project');
 const projectImage=document.createElement('img');
-projectImage.src=photos[0].url;
+setGridImage(projectImage,photos[0].url);
 projectImage.alt=photos[0].alt;
 projectImage.width=1600;
 projectImage.height=1067;
