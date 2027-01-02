@@ -1,7 +1,28 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { chromium } = require('playwright');
 
-async function checkImages(page, selector, count) {
+function checkStillFiles() {
+  const names = fs.readdirSync('dist/stills-small').filter(name=>name.endsWith('.jpg'));
+  assert.equal(names.length,35);
+  for (const name of names) {
+    for (const dir of ['stills-small','web/720','web/1280']) {
+      const jpeg = fs.readFileSync('dist/'+dir+'/'+name);
+      assert.equal(jpeg.readUInt16BE(0),0xffd8,dir+'/'+name);
+    }
+    const file = 'dist/web/large/'+name.replace(/\.jpg$/,'.png');
+    assert.ok(fs.statSync(file).size <= 25*1024*1024,file);
+    const header = Buffer.alloc(25);
+    const fd = fs.openSync(file,'r');
+    fs.readSync(fd,header,0,header.length,0);
+    fs.closeSync(fd);
+    assert.equal(header.readUInt32BE(0),0x89504e47,file);
+    assert.ok(header.readUInt32BE(16)>=2400,file);
+    if (/^film-0[23]/.test(name) && name!=='film-02-still-07.jpg') assert.equal(header[24],16,file);
+  }
+}
+
+async function checkImages(page, selector, count, format = 'webp') {
   const previews = page.locator(selector);
   assert.equal(await previews.count(),count);
   const urls = await previews.evaluateAll(images=>Promise.all(images.map(async img=>{
@@ -9,10 +30,13 @@ async function checkImages(page, selector, count) {
     await img.decode();
     return new URL(img.currentSrc).pathname;
   })));
-  for (const url of urls) assert.match(url,/^\/web\/(720|1086|1280|1920)\/.+\.webp$/);
+  for (const url of urls) {
+    assert.match(url,/^\/web\/(720|1086|1280|1920)\//);
+    assert.ok(url.endsWith('.'+format),url);
+  }
   const originals = await page.evaluate(()=>performance.getEntriesByType('resource')
     .map(entry=>new URL(entry.name).pathname)
-    .filter(path=>/^\/(film-\d+-(still-|cover)|photo-\d|contact-portrait|embed\/)/.test(path)));
+    .filter(path=>/^\/(web\/large\/|film-\d+-(still-|cover)|photo-\d|contact-portrait|embed\/)/.test(path)));
   assert.deepEqual(originals,[]);
 }
 
@@ -27,11 +51,10 @@ async function checkShichahaiTitle(title) {
 
 async function checkFilmLight(page,film,width) {
   // Keep CI offline: play a still in the frame and send the YouTube state events.
-  const extension = film==='film-03' ? 'webp' : 'jpg';
-  const still = require('node:fs').readFileSync('dist/stills-small/'+film+'-still-01.'+extension,'base64');
+  const still = fs.readFileSync('dist/stills-small/'+film+'-still-01.jpg','base64');
   await page.route('https://www.youtube.com/embed/**',route=>route.fulfill({
     contentType:'text/html',
-    body:'<body style="margin:0;background:black"><img style="width:100%;height:100%;object-fit:contain" src="data:image/'+(extension==='jpg'?'jpeg':extension)+';base64,'+still+'"></body>'
+    body:'<body style="margin:0;background:black"><img style="width:100%;height:100%;object-fit:contain" src="data:image/jpeg;base64,'+still+'"></body>'
   }),{times:1});
   await page.route('https://www.youtube.com/iframe_api',route=>route.fulfill({
     contentType:'application/javascript',
@@ -291,11 +314,12 @@ async function checkTrack(page, width, height) {
   assert.equal(await page.locator('.print img').count(),35);
   await page.waitForFunction(()=>{
     const image = document.querySelector('.print[aria-pressed=true] img');
-    return image.complete && image.naturalWidth>0 && /^\/web\/(720|1280)\/film-03-still-01\.webp$/.test(new URL(image.src).pathname);
+    return image.complete && image.naturalWidth>0 && /^\/web\/(720|1280)\/film-03-still-01\.jpg$/.test(new URL(image.src).pathname);
   });
 }
 
 (async () => {
+  checkStillFiles();
   const browser = await chromium.launch({channel:'chrome'});
   try {
     const retina = await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true});
@@ -307,7 +331,7 @@ async function checkTrack(page, width, height) {
       '/web/1280/film-03-still-01.webp','/web/1280/film-02-cover.webp','/web/1280/photo-01.webp'
     ]);
     await retina.goto('http://127.0.0.1:4321/stills.html');
-    await retina.waitForFunction(()=>document.querySelector('.print[aria-pressed=true] img')?.src.endsWith('/web/1280/film-03-still-01.webp'));
+    await retina.waitForFunction(()=>document.querySelector('.print[aria-pressed=true] img')?.src.endsWith('/web/1280/film-03-still-01.jpg'));
     await retina.close();
     console.log('390x844 @3x responsive images passed');
     for (const [width,height] of [[320,568],[390,844],[430,932],[844,390],[1440,900]]) {
@@ -338,8 +362,9 @@ async function checkTrack(page, width, height) {
       const newPrints = page.locator('.print[aria-label^="Yonghe Temple"] img');
       assert.equal(await newPrints.count(),11);
       assert.deepEqual(await newPrints.evaluateAll(imgs=>imgs.slice(7).map(img=>img.getAttribute('src'))),
-        ['08','09','10','11'].map(n=>'stills-small/film-02-still-'+n+'.webp'));
+        ['08','09','10','11'].map(n=>'stills-small/film-02-still-'+n+'.jpg'));
       await page.waitForFunction(() => [...document.querySelectorAll('.print img')].every(img=>img.naturalWidth>0));
+      assert.equal(await page.locator('.print img[src$=".jpg"]').count(),35);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       await checkTheme(page);
       if (width===390) {
@@ -361,7 +386,7 @@ async function checkTrack(page, width, height) {
       if(width<768) await page.locator('.menu-toggle').click();
       await page.getByRole('link',{name:'Contact',exact:true}).click();
       await page.waitForSelector('.contact-page');
-      await checkImages(page,'.contact-portrait img',1);
+      await checkImages(page,'.contact-portrait img',1,'png');
       await page.evaluate(() => document.activeViewTransition?.finished);
       await checkTheme(page);
       if (width===390 || width===1440) {
@@ -369,17 +394,20 @@ async function checkTrack(page, width, height) {
           await page.goto('http://127.0.0.1:4321/'+path+'.html');
           await checkTheme(page);
           if (path==='photography') {
-            await checkImages(page,'#gallery img',9);
+            await checkImages(page,'#gallery img',9,'jpg');
             await page.locator('#gallery button').first().click();
-            await page.locator('dialog[open] img[src$="/photo-01.jpg"]').waitFor();
+            await page.locator('dialog[open] img[src$="/web/large/photo-01.png"]').evaluate(img=>img.decode());
             await page.keyboard.press('Escape');
           } else {
-            await checkImages(page,'.film-poster img, .still img',{'film-01':10,'film-02':12,'film-03':7}[path]);
+            await checkImages(page,'.film-poster img',1);
+            await checkImages(page,'.still img',{'film-01':9,'film-02':11,'film-03':6}[path],'jpg');
+            const full = await page.locator('.still img').evaluateAll(images=>images.map(img=>new URL(img.src).pathname));
+            assert.deepEqual(full,full.map((_,i)=>'/web/large/'+path+'-still-'+String(i+1).padStart(2,'0')+'.png'));
           }
           if (path==='film-02') {
             await page.emulateMedia({reducedMotion:'reduce'});
             assert.equal(await page.locator('.still-open').count(),11);
-            const additions = page.locator('.still img[src$=".webp"]');
+            const additions = page.locator('.still:nth-child(n+8) img');
             assert.deepEqual(await additions.evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
               const original = new Image();
               original.src = img.src;
@@ -391,10 +419,10 @@ async function checkTrack(page, width, height) {
             await page.locator('#still-08 button').click();
             for (const n of ['08','09','10','11']) {
               if (n!=='08') await page.keyboard.press('ArrowRight');
-              await page.locator('dialog img[src$="/film-02-still-'+n+'.webp"]').waitFor();
+              await page.locator('dialog img[src$="/film-02-still-'+n+'.png"]').waitFor();
             }
             await page.keyboard.press('ArrowRight');
-            await page.locator('dialog img[src$="/film-02-still-01.jpg"]').waitFor();
+            await page.locator('dialog img[src$="/film-02-still-01.png"]').waitFor();
             await page.keyboard.press('Escape');
             await page.locator('dialog[open]').waitFor({state:'detached'});
           }
@@ -409,7 +437,7 @@ async function checkTrack(page, width, height) {
             await page.locator('.still-open').first().click();
             await page.locator('dialog[open]').waitFor();
             await page.keyboard.press('ArrowLeft');
-            await page.locator('dialog img[src$="/film-03-still-06.webp"]').waitFor();
+            await page.locator('dialog img[src$="/film-03-still-06.png"]').waitFor();
             await page.keyboard.press('Escape');
             await page.locator('dialog[open]').waitFor({state:'detached'});
           }

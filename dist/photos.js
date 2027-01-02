@@ -10,8 +10,8 @@ const photos = [
   {title:'Blue Texture II',alt:'Diagonal grooves across a blue record',author:'Clay_416',source:'#',url:'photo-09.jpg'}
 ];
 
-function setGridImage(image, source, priority = false) {
-  const name = source.replace(/\.[^.]+$/, '.webp');
+function setGridImage(image, source, priority = false, format = 'webp') {
+  const name = source.replace(/\.[^.]+$/, '.' + format);
   image.loading = priority ? 'eager' : 'lazy';
   image.fetchPriority = priority ? 'high' : 'auto';
   image.decoding = 'async';

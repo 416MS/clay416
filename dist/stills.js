@@ -7,12 +7,11 @@
   const coarse = matchMedia('(pointer: coarse)');
   const menu = document.querySelector('#navigation');
   const number = n => String(n).padStart(2, '0');
-  const series = (prefix, count, title, extension = '.jpg', first = 1) => Array.from({length: count}, (_, i) =>
-    ({file: prefix + number(i + first) + extension, label: title + ' · ' + number(i + first)}));
+  const series = (prefix, count, title) => Array.from({length: count}, (_, i) =>
+    ({file: prefix + number(i + 1) + '.jpg', label: title + ' · ' + number(i + 1)}));
   const stills = [
-    ...series('film-03-still-', 6, '什刹海', '.webp'),
-    ...series('film-02-still-', 7, 'Yonghe Temple'),
-    ...series('film-02-still-', 4, 'Yonghe Temple', '.webp', 8),
+    ...series('film-03-still-', 6, '什刹海'),
+    ...series('film-02-still-', 11, 'Yonghe Temple'),
     ...series('photo-', 9, 'Blue Vinyl'),
     ...series('film-01-still-', 9, 'Create a unique perfume')
   ];
@@ -120,7 +119,7 @@
     fullTimer = setTimeout(() => {
       const full = new Image();
       const width = paper * devicePixelRatio <= 720 ? 720 : 1280;
-      full.src = 'web/' + width + '/' + stills[index].file.replace(/\.jpg$/, '.webp');
+      full.src = 'web/' + width + '/' + stills[index].file;
       full.decode().then(() => {
         if (selected === index && !glide && !(drag?.touch && dragged)) cards[index].img.src = full.src;
       }).catch(() => {}); // Keep the preview if the full image is unavailable.
