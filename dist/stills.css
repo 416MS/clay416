@@ -59,7 +59,9 @@
 }
 .print .back{
   --back-stock:linear-gradient(#e4dac8 5%,#292829 5% 83%,#e4dac8 83%);
-  background:url("print-back.webp") center/100% 100% no-repeat,var(--back-stock);
+  background-image:url("print-back.webp"),var(--back-stock);
+  background-size:100% 100%;
+  background-repeat:no-repeat;
   box-shadow:0 1px #948d80,0 3px 8px #231f1930,0 9px 18px -6px #18151030;
 }
 .print .back::after{

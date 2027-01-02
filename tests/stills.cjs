@@ -159,6 +159,7 @@ async function checkTheme(page) {
       });
       assert.deepEqual(signature,['normal','Courier Prime','loaded']);
       assert.match(await stock.evaluate(el=>getComputedStyle(el).backgroundImage),/print-back\.webp/);
+      assert(await stock.evaluate(el=>getComputedStyle(el).backgroundSize.split(',').every(size=>size.trim()==='100% 100%')));
       await stock.evaluate(async el => {
         const texture = new Image();
         texture.src = 'print-back.webp';
