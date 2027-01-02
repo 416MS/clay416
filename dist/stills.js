@@ -62,10 +62,14 @@
     if (title === '什刹海') link.lang = 'zh-CN';
     link.textContent = title;
     link.tabIndex = -1;
+    link.addEventListener('click', e => {
+      if (e.detail && dragged) e.preventDefault();
+    });
     const light = document.createElement('span');
     light.className = 'reflection';
     button.querySelector('.paper').append(light);
     const img = button.querySelector('img');
+    img.fetchPriority = i === 0 ? 'high' : 'low';
     img.src = 'stills-small/' + file;
     button.addEventListener('click', event => {
       if (event.detail && dragged) return;
@@ -158,6 +162,7 @@
     if (!src.startsWith('stills-small/') && (width === 720 || src.includes('/1280/'))) return;
     fullTimer = setTimeout(() => {
       const full = new Image();
+      full.fetchPriority = 'high';
       full.src = 'web/' + width + '/' + stills[index].file;
       full.decode().then(() => {
         if (selected === index && cards[index].img.getAttribute('src') === src && !glide && !(drag?.touch && dragged)) cards[index].img.src = full.src;
@@ -255,6 +260,7 @@
     const turnAngle = 180*flip*flip*(3-2*flip);
     pitch = ease(pitch,tiltX,110);
     yaw = ease(yaw,tiltY,110);
+    const zoomScale = 1+zoom*(focusedWidth()/paper-1);
     cards.forEach((card,i) => {
       const {button,img,mount} = card;
       const t = wrap(i+offset)*26/cards.length;
@@ -275,7 +281,7 @@
         button.classList.toggle('small',small);
         card.small = small;
       }
-      const scale = (width/paper*(1+.08*card.lift)*r+k*(1+zoom*(focusedWidth()/paper-1)))*(small ? 3 : 1);
+      const scale = (width/paper*(1+.08*card.lift)*r+k*zoomScale)*(small ? 3 : 1);
       // Project one flat sheet, switching faces as it turns edge-on.
       const angle = turn*r+yaw*k+(i === selected ? turnAngle : 0);
       const reverse = Math.abs(angle)>90;
@@ -341,14 +347,14 @@
     wake();
   },{passive:false});
   stage.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0 || e.target.closest('.flip-print,.print-project')) return;
-    const button = e.target.closest('button');
+    if (!e.isPrimary || e.button !== 0 || e.target.closest('.flip-print')) return;
+    const button = e.target.closest('button,.print-project');
     dragged = false;
     clearTimeout(wheelEnd);
     const caught = !!glide;
     if (caught) { glide = null; target = offset; }
     drag = {touch:e.pointerType === 'touch',x:e.clientX,y:e.clientY,offset:target,
-      button,hero:button === cards[selected]?.button,caught,time:e.timeStamp,velocity:0};
+      button,hero:cards[selected]?.mount.contains(button),caught,time:e.timeStamp,velocity:0};
     (button || stage).setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', e => {

@@ -236,7 +236,22 @@ async function checkPrint(page, width) {
   await page.waitForSelector('body.immersive');
   assert.equal(await page.locator('.print:visible').count(),1);
   assert.equal(await page.locator('.site-header:visible,.transport:visible,.flip-print:visible').count(),0);
-  await page.keyboard.press('ArrowRight');
+  if (width===390) {
+    const client = await page.context().newCDPSession(page);
+    const touch = (type,x)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:x ? [{x,y:420}] : []});
+    await page.waitForFunction(()=>document.querySelector('.print[aria-pressed=true]').getBoundingClientRect().y>220);
+    const sheen = () => hero.locator('.reflection').evaluate(el=>el.style.transform);
+    const rest = await sheen();
+    await touch('touchStart',280);
+    await touch('touchMove',242);
+    await page.waitForTimeout(80);
+    assert.notEqual(await sheen(),rest);
+    await touch('touchMove',166);
+    await page.waitForTimeout(140);
+    await touch('touchEnd');
+    await page.waitForTimeout(240);
+    assert.equal(await page.locator('body.immersive').count(),1);
+  } else await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('output').textContent(),'02 / 35');
   await activate(hero);
   await page.locator('.transport').waitFor();
