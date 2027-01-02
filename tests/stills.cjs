@@ -396,7 +396,7 @@ async function checkTrack(page, width, height) {
           if (path==='photography') {
             await checkImages(page,'#gallery img',9,'jpg');
             await page.locator('#gallery button').first().click();
-            await page.locator('dialog[open] img[src$="/web/large/photo-01.png"]').evaluate(img=>img.decode());
+            await page.locator('dialog[open] img[src$="web/large/photo-01.png"]').evaluate(img=>img.decode());
             await page.keyboard.press('Escape');
           } else {
             await checkImages(page,'.film-poster img',1);
