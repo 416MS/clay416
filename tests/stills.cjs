@@ -147,7 +147,7 @@ async function checkTheme(page) {
       assert.equal(light.includes('radial-gradient'),scheme==='dark');
       assert.equal(await page.locator('.paper img').first().evaluate(el=>getComputedStyle(el).filter),'none');
       const reflection = page.locator('.print[aria-pressed=true] .reflection');
-      assert.equal(await reflection.isVisible(),scheme==='dark');
+      assert.equal(await reflection.isVisible(),true);
       const back = page.locator('.print.reverse').first();
       assert.equal(await back.locator('.back').isVisible(),true);
       assert.equal(await back.locator('.paper').isVisible(),false);
@@ -168,7 +168,7 @@ async function checkTheme(page) {
       if (process.env.GITHUB_ACTIONS && page.viewportSize().width === 1440) {
         await page.screenshot({path:`previews/stills-${scheme}.png`});
         const closeup = await page.addStyleTag({content:
-          '.print.preview-back {transform:none!important;left:25%;top:15%;z-index:101!important} '+
+          '.mount:has(.preview-back) {transform:none!important;left:25%;top:15%;z-index:101!important} '+
           '.print.preview-back .back {mask-image:none;translate:none}'
         });
         await back.evaluate(el=>el.classList.add('preview-back'));
@@ -210,6 +210,43 @@ async function checkArrowTargets(page) {
     await page.touchscreen.tap(x+sign*36,y-32);
     await page.waitForFunction(value=>document.querySelector('output').textContent===value,expected);
     assert.equal(await page.evaluate(()=>visualViewport.scale),scale);
+  }
+}
+
+async function checkPrint(page, width) {
+  const hero = page.locator('.print[aria-pressed=true]');
+  const flip = page.getByRole('button',{name:'Turn print over'});
+  const project = page.locator('.print[aria-pressed=true] + .print-project');
+  const activate = el=>width===390 ? el.tap() : el.click();
+  const cards = await page.locator('.mount').evaluateAll(nodes=>nodes.map(node=>[
+    node.querySelector('.back').dataset.stamp,node.querySelector('a').getAttribute('href')
+  ]));
+  for (const [start,count,year,path] of [[0,6,2025,'film-03'],[6,11,2025,'film-02'],[17,9,2026,'photography'],[26,9,2026,'film-01']]) {
+    for (let i=0;i<count;i++) assert.deepEqual(cards[start+i],[
+      year+'   '+String(i+1).padStart(2,'0')+' / '+String(count).padStart(2,'0'),path+'.html'
+    ]);
+  }
+  await activate(flip);
+  await project.waitFor({state:'visible'});
+  assert.equal(await project.textContent(),'什刹海');
+  assert.equal(await hero.locator('.paper').isVisible(),false);
+  await activate(hero);
+  await flip.waitFor({state:'visible'});
+  await activate(hero);
+  await page.waitForSelector('body.immersive');
+  assert.equal(await page.locator('.print:visible').count(),1);
+  assert.equal(await page.locator('.site-header:visible,.transport:visible,.flip-print:visible').count(),0);
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('output').textContent(),'02 / 35');
+  await activate(hero);
+  await page.locator('.transport').waitFor();
+  await page.keyboard.press('ArrowLeft');
+  if (width===390) {
+    await activate(flip);
+    await activate(project);
+    await page.waitForURL('**/film-03.html');
+    await page.goBack();
+    await page.waitForSelector('.print[aria-pressed=true]');
   }
 }
 
@@ -373,6 +410,9 @@ async function checkTrack(page, width, height) {
         await page.reload();
         await page.waitForSelector('.print[aria-pressed=true]');
       }
+      await checkPrint(page,width);
+      await page.reload();
+      await page.waitForSelector('.print[aria-pressed=true]');
       await checkTrack(page,width,height);
       await page.getByLabel('Previous still').click();
       assert.equal(await page.locator('output').textContent(),'35 / 35');

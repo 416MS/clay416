@@ -11,9 +11,10 @@
 .stills-page main,#prints{position:absolute;inset:0;overflow:hidden}
 #prints{isolation:isolate;touch-action:pinch-zoom;cursor:grab;-webkit-tap-highlight-color:transparent}
 #prints:active{cursor:grabbing}
+.mount{position:absolute;top:0;left:0;will-change:transform}
 .print{
-  position:absolute;top:0;left:0;width:var(--paper);aspect-ratio:1/1.045;
-  padding:0;border:0;background:none;cursor:pointer;will-change:transform;
+  position:relative;display:block;width:var(--paper);aspect-ratio:1/1.045;
+  padding:0;border:0;background:none;cursor:pointer;
 }
 .print .paper,.print .back{
   position:absolute;inset:0;display:block;
@@ -65,7 +66,45 @@
   font:400 calc(var(--paper)*.034)/1 "Courier Prime",monospace;letter-spacing:0;
   color:#39342cb8;text-shadow:0 1px #fff4;
 }
-.print[aria-pressed=true]{cursor:zoom-out}
+.print[aria-pressed=true]{cursor:zoom-in}
+.print[aria-pressed=true].reverse{cursor:pointer}
+.print .back::before{
+  content:attr(data-stamp);position:absolute;left:5%;bottom:5%;white-space:pre;
+  font:400 calc(var(--paper)*.034)/1 "Courier Prime",monospace;color:#342e26;
+}
+.print-project{
+  position:absolute;left:5%;bottom:19%;display:flex;align-items:center;gap:.55em;
+  font:400 calc(var(--paper)*.045)/1.25 "Courier Prime","Noto Serif SC",serif;
+  color:#efe9da;white-space:nowrap;touch-action:manipulation;
+}
+.print-project[lang="zh-CN"]{letter-spacing:.06em}
+.print-project::after{content:'↗';font: .85em system-ui}
+.print[aria-pressed=true] + .print-project{min-height:44px;font-size:clamp(13px,calc(var(--paper)*.043),22px)}
+.print[aria-pressed=false] + .print-project{pointer-events:none;opacity:.7}
+.print[aria-pressed=false] + .print-project::after{display:none}
+.print:not(.reverse) + .print-project,.print.reverse ~ .flip-print,
+.print[aria-pressed=false] ~ .flip-print,main > .flip-print{display:none}
+.flip-print{
+  position:absolute;right:2%;bottom:2%;width:44px;height:44px;display:grid;place-items:center;
+  padding:0;border:0;background:none;color:#39342caa;cursor:pointer;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.flip-print svg{pointer-events:none}
+@media(hover:hover){
+  .flip-print:hover{color:#211e19}
+  .print-project:hover{text-decoration:underline;text-underline-offset:.25em}
+}
+.immersive :is(.site-header,.instagram-link,.youtube-link,.transport,.flip-print),
+.immersive .print[aria-pressed=false],.immersive .print-project{visibility:hidden;pointer-events:none}
+.immersive #prints{clip-path:none}
+.immersive .print[aria-pressed=true]{cursor:zoom-out}
+.print .image-well{z-index:2}
+.print .outgoing{z-index:3}
+.print .back{overflow:hidden}
+.print[aria-pressed=true] .reflection{
+  display:block;position:absolute;inset:-15%;pointer-events:none;
+  background:radial-gradient(ellipse 43% 56% at 62% 78%,#fffdf3a1,transparent);
+}
 .print[aria-pressed=true] .paper{box-shadow:0 1px 0 #a29d92,0 3px 6px #211b131a,0 22px 36px -12px #211b1330}
 @media(prefers-color-scheme:dark){
   :root{background-color:#1b1815}
@@ -87,8 +126,9 @@
   .print .paper,.print .back,.print[aria-pressed=true] .paper{
     box-shadow:0 1px #494640,0 -2px 5px #0005,0 -12px 26px -5px #0008;
   }
-  .print .image-well{z-index:2}
-  .print .outgoing{z-index:3}
+  .print[aria-pressed=true] .reflection{
+    background:radial-gradient(ellipse 47% 54% at 54% 84%,#ffe2b27a,transparent);
+  }
   .print .reflection{
     display:block;position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(165deg,transparent 18%,#ffe4bd18 60%,#ffdda840);
@@ -133,7 +173,8 @@
 .print.small :is(.paper,.image-well,.back){mask-image:none}
 .print.small .paper,.print.small .back{translate:none;box-shadow:0 3px 7px #0003}
 .print.small .exposure{background:var(--stock)}
-.print.small .back::after{font-size:calc(var(--paper)*.01133)}
+.print.small .back::before,.print.small .back::after{font-size:calc(var(--paper)*.01133)}
+.print.small + .print-project{font-size:calc(var(--paper)*.015)}
 @media(pointer:coarse){
   .stills-page main::before{display:none}
   .stills-page .site-header{top:env(safe-area-inset-top)}

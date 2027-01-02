@@ -1,5 +1,6 @@
 (() => {
   const stage = document.querySelector('#prints');
+  const flipButton = document.querySelector('.flip-print');
   const counter = document.querySelector('.transport output');
   const [prev, next] = document.querySelectorAll('.transport button');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -7,13 +8,15 @@
   const coarse = matchMedia('(pointer: coarse)');
   const menu = document.querySelector('#navigation');
   const number = n => String(n).padStart(2, '0');
-  const series = (prefix, count, title) => Array.from({length: count}, (_, i) =>
-    ({file: prefix + number(i + 1) + '.jpg', label: title + ' · ' + number(i + 1)}));
+  const series = (prefix, count, title, year, href) => Array.from({length: count}, (_, i) => ({
+    file: prefix + number(i + 1) + '.jpg', label: title + ' · ' + number(i + 1),
+    title, href, stamp: year + '   ' + number(i + 1) + ' / ' + number(count)
+  }));
   const stills = [
-    ...series('film-03-still-', 6, '什刹海'),
-    ...series('film-02-still-', 11, 'Yonghe Temple'),
-    ...series('photo-', 9, 'Blue Vinyl'),
-    ...series('film-01-still-', 9, 'Create a unique perfume')
+    ...series('film-03-still-', 6, '什刹海', 2025, 'film-03.html'),
+    ...series('film-02-still-', 11, 'Yonghe Temple', 2025, 'film-02.html'),
+    ...series('photo-', 9, 'Blue Vinyl', 2026, 'photography.html'),
+    ...series('film-01-still-', 9, 'Create a unique perfume', 2026, 'film-01.html')
   ];
   const wrap = n => (n % stills.length + stills.length) % stills.length;
 
@@ -42,13 +45,23 @@
     return a.map((v,i) => v+(b[i]-v)*f);
   }
 
-  const cards = stills.map(({file,label}, i) => {
+  const cards = stills.map(({file,label,title,href,stamp}, i) => {
+    const mount = document.createElement('div');
+    mount.className = 'mount';
     const button = document.createElement('button');
     button.className = 'print';
     button.tabIndex = -1;
     button.setAttribute('aria-label', label);
     button.setAttribute('aria-pressed','false');
     button.innerHTML = '<span class="paper"><span class="exposure"><span class="image-well"><img draggable="false" alt=""></span></span></span><span class="back" aria-hidden="true"></span>';
+    const back = button.querySelector('.back');
+    back.dataset.stamp = stamp;
+    const link = document.createElement('a');
+    link.className = 'print-project';
+    link.href = href;
+    if (title === '什刹海') link.lang = 'zh-CN';
+    link.textContent = title;
+    link.tabIndex = -1;
     const light = document.createElement('span');
     light.className = 'reflection';
     button.querySelector('.paper').append(light);
@@ -56,7 +69,9 @@
     img.src = 'stills-small/' + file;
     button.addEventListener('click', event => {
       if (event.detail && dragged) return;
-      select(i === selected ? -1 : i);
+      if (i !== selected) select(i);
+      else if (flipped) turnPrint(false);
+      else immerse(!immersive);
     });
     button.addEventListener('pointerenter', e => {
       if (e.pointerType === 'mouse' && !drag) { hover = i; wake(); }
@@ -64,14 +79,16 @@
     button.addEventListener('pointerleave', () => {
       if (hover === i) { hover = -1; wake(); }
     });
-    stage.append(button);
-    return {button, img, light, back:button.querySelector('.back'), face:button.querySelector('.paper'), lift:0, open:0};
+    mount.append(button,link);
+    stage.append(mount);
+    return {mount, button, img, light, back, link, face:button.querySelector('.paper'), lift:0, open:0};
   });
 
   let w, h, portrait, paper, heroX, heroY;
   let selected = -1, current = 0, hover = -1, drag, dragged = false;
   const anchor = Math.round(18 * cards.length / 26);
   let offset = anchor, target = anchor, tiltX = 0, tiltY = 0, pitch = 0, yaw = 0;
+  let immersive = false, zoom = 0, flipped = false, flip = 0;
   let scrubbing = false, wheelEnd, fullTimer, glide;
   let frame, last = 0;
   function wake() {
@@ -88,6 +105,26 @@
     cards.forEach(card => { card.parked = false; });
     wake();
   }
+
+  function immerse(on) {
+    immersive = on;
+    document.body.classList.toggle('immersive',on);
+    tiltX = tiltY = 0;
+    cards[current].button.focus({preventScroll:true});
+    loadFull(0);
+    wake();
+  }
+
+  function turnPrint(on) {
+    flipped = on;
+    tiltX = tiltY = 0;
+    const {button,link} = cards[current];
+    link.tabIndex = on ? 0 : -1;
+    button.setAttribute('aria-label',stills[current].label + (on ? ' · '+stills[current].stamp+' · Show front' : ''));
+    button.focus({preventScroll:true});
+    wake();
+  }
+  flipButton.onclick = () => turnPrint(true);
 
   function dissolve(from, to, fromTrack) {
     const fading = from.face.querySelectorAll('.outgoing');
@@ -115,18 +152,22 @@
   function loadFull(delay) {
     clearTimeout(fullTimer);
     const index = selected;
-    if (index < 0 || glide || (drag?.touch && dragged) || !cards[index].img.getAttribute('src').startsWith('stills-small/')) return;
+    if (index < 0 || glide || (drag?.touch && dragged)) return;
+    const width = (immersive ? focusedWidth() : paper) * devicePixelRatio <= 720 ? 720 : 1280;
+    const src = cards[index].img.getAttribute('src');
+    if (!src.startsWith('stills-small/') && (width === 720 || src.includes('/1280/'))) return;
     fullTimer = setTimeout(() => {
       const full = new Image();
-      const width = paper * devicePixelRatio <= 720 ? 720 : 1280;
       full.src = 'web/' + width + '/' + stills[index].file;
       full.decode().then(() => {
-        if (selected === index && !glide && !(drag?.touch && dragged)) cards[index].img.src = full.src;
+        if (selected === index && cards[index].img.getAttribute('src') === src && !glide && !(drag?.touch && dragged)) cards[index].img.src = full.src;
       }).catch(() => {}); // Keep the preview if the full image is unavailable.
     }, delay);
   }
 
   function select(index, fromTrack = false) {
+    if (flipped) turnPrint(false);
+    flip = 0;
     if (!fromTrack) {
       clearTimeout(wheelEnd);
       glide = null;
@@ -147,7 +188,10 @@
     selected = index;
     if (index >= 0) current = index;
     loadFull(fromTrack ? 120 : 0);
-    if (selected >= 0) cards[selected].button.setAttribute('aria-pressed','true');
+    if (selected >= 0) {
+      cards[selected].button.setAttribute('aria-pressed','true');
+      cards[selected].mount.append(flipButton);
+    }
     cards[current].button.tabIndex = 0;
     counter.textContent = number(current+1)+' / '+number(cards.length);
     tiltX = tiltY = 0;
@@ -160,12 +204,20 @@
   prev.onclick = () => step(-1);
   next.onclick = () => step(1);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !menu.classList.contains('open')) select(-1);
+    if (e.key === 'Escape' && !menu.classList.contains('open')) {
+      if (immersive) immerse(false);
+      else if (flipped) turnPrint(false);
+      else select(-1);
+    }
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
     step(e.key === 'ArrowRight' ? 1 : -1);
     if (stage.contains(document.activeElement)) cards[current].button.focus({preventScroll:true});
   },true);
+
+  function focusedWidth() {
+    return Math.min(w*.94,h*.9/1.045);
+  }
 
   function render(now) {
     frame = 0;
@@ -194,10 +246,17 @@
         }
       }
     }
+    zoom = ease(zoom,immersive ? 1 : 0,105);
+    const goal = flipped ? 1 : 0;
+    if (flip !== goal) {
+      flip += Math.sign(goal-flip)*Math.min(Math.abs(goal-flip),reduced.matches ? 1 : dt/460);
+      wake();
+    }
+    const turnAngle = 180*flip*flip*(3-2*flip);
     pitch = ease(pitch,tiltX,110);
     yaw = ease(yaw,tiltY,110);
     cards.forEach((card,i) => {
-      const {button,img} = card;
+      const {button,img,mount} = card;
       const t = wrap(i+offset)*26/cards.length;
       // The first segment of the portrait loop is stationary and offscreen.
       const parked = portrait && t <= 10 && !card.open && i !== selected && !card.lift;
@@ -208,17 +267,17 @@
       card.lift = ease(card.lift,i === hover && !drag && i !== selected ? 1 : 0,90);
       const k = card.open*card.open*(3-2*card.open), r = 1-k;
       const width = Math.min(size*w/100,h*(portrait ? .17 : .28));
-      const dx = x*w/100*r+heroX*k;
-      const dy = y*h/100*r+heroY*k-4*k*r*paper*.13;
+      const dx = x*w/100*r+(heroX+zoom*(w/2-heroX))*k;
+      const dy = y*h/100*r+(heroY+zoom*(h/2-heroY))*k-4*k*r*paper*.13;
       // Rasterize touch thumbnails at a fraction of the full print size.
       const small = coarse.matches && k === 0 && i !== selected;
       if (card.small !== small) {
         button.classList.toggle('small',small);
         card.small = small;
       }
-      const scale = (width/paper*(1+.08*card.lift)*r+k)*(small ? 3 : 1);
+      const scale = (width/paper*(1+.08*card.lift)*r+k*(1+zoom*(focusedWidth()/paper-1)))*(small ? 3 : 1);
       // Project one flat sheet, switching faces as it turns edge-on.
-      const angle = turn*r+yaw*k;
+      const angle = turn*r+yaw*k+(i === selected ? turnAngle : 0);
       const reverse = Math.abs(angle)>90;
       const rotation = reverse ? angle-Math.sign(angle)*180 : angle;
       button.classList.toggle('reverse',reverse);
@@ -229,6 +288,12 @@
         button.style.setProperty('--edge-y',Math.round(edge)+'px');
         button.style.setProperty('--edge-x',Math.round(edge/Math.max(.1,Math.abs(Math.cos(angle*Math.PI/180))))+'px');
       }
+      if (i === selected) {
+        // Move the sheen across the paper, leaving the photograph untouched.
+        const x = Math.sin(rotation*Math.PI/180)*68;
+        const y = Math.sin(pitch*Math.PI/180)*54;
+        card.light.style.transform = 'translate3d('+x.toFixed(2)+'%,'+y.toFixed(2)+'%,0)';
+      } else if (card.light.style.transform) card.light.style.transform = '';
       if (dark.matches && !parked) {
         // Project the bottom-centre light onto the visible side of the print.
         const lx = (.5*w-dx)/w, ly = 1.08-dy/h;
@@ -237,9 +302,10 @@
         const strength = facing/(1+6*lx*lx+5*ly*ly);
         card.light.style.opacity = Math.min(1,1.5*strength).toFixed(2);
       }
+      if (!dark.matches && card.light.style.opacity) card.light.style.opacity = '';
       if (!coarse.matches) button.style.setProperty('--lift',(-42*card.lift*r)+'%');
-      button.style.zIndex = i === selected ? 100 : k > .04 ? 80 : Math.round(1+2*t);
-      button.style.transform = 'translate3d('+dx+'px,'+dy+'px,0) translate(-50%,-50%) scale('+scale+') '+
+      mount.style.zIndex = i === selected ? 100 : k > .04 ? 80 : Math.round(1+2*t);
+      mount.style.transform = 'translate3d('+dx+'px,'+dy+'px,0) translate(-50%,-50%) scale('+scale+') '+
         'perspective('+(small ? 1600/3 : 1600)+'px) rotateZ('+(roll*r-12*k*r)+'deg) skewX('+shear*r+'deg) '+
         'rotateX('+(pitch*k-10*r)+'deg) rotateY('+rotation+'deg)';
       if (k === 0 && !img.getAttribute('src').startsWith('stills-small/')) img.src = 'stills-small/'+stills[i].file;
@@ -254,7 +320,9 @@
     // Measure speed in prints/ms. Let a pause before release cancel the flick.
     const idle = Math.max(0,now-drag.time-24);
     const speed = drag.velocity * Math.max(0,1-idle/80);
-    const travel = reduced.matches || Math.abs(speed)<.003 ? 0 : Math.max(-7,Math.min(7,speed*190));
+    // Slow drags stop close to the finger. Faster flicks lose speed more gradually.
+    const coast = 80 + 175*(1-Math.exp(-Math.abs(speed)/.016));
+    const travel = reduced.matches || Math.abs(speed)<.003 ? 0 : Math.max(-8,Math.min(8,speed*coast));
     const from = target;
     target = Math.round(from + travel);
     // Match the initial slope of the cubic to the finger, then settle on a whole print.
@@ -273,7 +341,7 @@
     wake();
   },{passive:false});
   stage.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0) return;
+    if (!e.isPrimary || e.button !== 0 || e.target.closest('.flip-print,.print-project')) return;
     const button = e.target.closest('button');
     dragged = false;
     clearTimeout(wheelEnd);
@@ -287,6 +355,11 @@
     if (!e.isPrimary) return;
     if (drag) {
       const x = e.clientX-drag.x, y = e.clientY-drag.y;
+      if (drag.hero && !reduced.matches) {
+        tiltX = Math.max(-4,Math.min(4,-y*.045));
+        tiltY = Math.max(-6,Math.min(6,x*.065));
+        wake();
+      }
       if (!dragged && Math.hypot(x,y)>7) {
         dragged = true;
         if (drag.touch) {
@@ -309,7 +382,7 @@
         wake();
       }
     } else if (e.pointerType === 'mouse') {
-      const over = cards[selected]?.button.contains(e.target);
+      const over = !reduced.matches && cards[selected]?.mount.contains(e.target);
       tiltX = over ? (heroY-e.clientY)/paper*13 : 0;
       tiltY = over ? (e.clientX-heroX)/paper*16 : 0;
       wake();
@@ -318,16 +391,20 @@
   stage.addEventListener('pointerup', e => {
     if (!drag || !e.isPrimary) return;
     const touch = drag.touch;
+    tiltX = tiltY = 0;
     if (dragged && !drag.hero && drag.button && Math.hypot(e.clientX-heroX,e.clientY-heroY)<paper*.52)
       select(cards.findIndex(c=>c.button===drag.button));
     else if (touch && dragged) releaseTouch(e.timeStamp);
     else if (dragged || drag.caught) { dragged = true; snap(); }
-    else if (!drag.button) select(-1);
+    else if (!drag.button) {
+      if (immersive) immerse(false);
+      else select(-1);
+    }
     drag = null;
     if (touch && dragged && !glide) loadFull(120);
     wake();
   });
-  stage.addEventListener('pointercancel', () => { drag = null; snap(); loadFull(120); });
+  stage.addEventListener('pointercancel', () => { drag = null; tiltX = tiltY = 0; snap(); loadFull(120); });
   window.addEventListener('resize',resize);
   dark.addEventListener('change',wake);
   resize();
